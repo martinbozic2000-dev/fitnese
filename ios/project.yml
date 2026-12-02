@@ -50,6 +50,9 @@ targets:
     entitlements:
       path: GymRollins/GymRollins.entitlements
       properties:
+        # Sign in with Apple: the account on Fitnese's own server. XcodeGen writes the .entitlements file from these
+        # properties, so a capability belongs here, not only in that file.
+        com.apple.developer.applesignin: [Default]
         # Apple Health (plan 15): write workouts/energy/weight, read weight and body fat.
         com.apple.developer.healthkit: true
     info:
