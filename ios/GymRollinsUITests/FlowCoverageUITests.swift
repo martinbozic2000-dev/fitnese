@@ -175,6 +175,8 @@ final class FlowCoverageUITests: XCTestCase {
         let routine = app.buttons["plan.routine.Push + Arms"]
         XCTAssertTrue(routine.waitForExistence(timeout: 5))
         routine.tap()
+        XCTAssertTrue(app.buttons["routine.edit"].waitForExistence(timeout: 5))
+        app.buttons["routine.edit"].tap()
         let addExercise = app.buttons["edit.addExercise"]
         XCTAssertTrue(app.steppers["edit.sets.0025"].waitForExistence(timeout: 5))
         swipeUntilExists(addExercise, in: app)

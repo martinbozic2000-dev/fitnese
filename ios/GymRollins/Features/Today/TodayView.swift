@@ -163,7 +163,9 @@ struct TodayView: View {
                 reload()
             }
             .onReceive(NotificationCenter.default.publisher(for: .resumeWorkoutRequested)) { _ in
-                if env.session != nil { showWorkout = true }
+                guard env.session != nil else { return }
+                showPlan = false // started from a saved workout's detail, under My Plan
+                showWorkout = true
             }
             // Finished on the watch: the workout screen has nothing left to show.
             .onChange(of: env.session == nil) { _, ended in

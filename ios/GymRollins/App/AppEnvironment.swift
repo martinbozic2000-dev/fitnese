@@ -395,6 +395,17 @@ final class AppEnvironment {
         self.session = session
     }
 
+    /// The workout `routine` would start as now (suggested weights, warm-ups, the gym's loads), without starting it:
+    /// what a saved workout's detail shows.
+    func plannedWorkout(_ routine: Routine) -> Workout {
+        let gymContext = gymLoadsContext()
+        return SessionPlanner.start(routine: routine, profile: profile, library: library, now: now(),
+                                    history: { [workouts] in (try? workouts.history(exerciseId: $0, limit: 5)) ?? [] },
+                                    autoWarmups: WarmupPreferences.autoWarmupsEnabled(defaults),
+                                    loads: { gymContext?.loads(for: $0) }, gymId: currentGym?.id,
+                                    loadListing: { gymContext?.loadListingId(for: $0) })
+    }
+
     func endSession() { session = nil }
 
     /// The local copy was wiped: the in-progress workout (already deleted from the store) must not come back

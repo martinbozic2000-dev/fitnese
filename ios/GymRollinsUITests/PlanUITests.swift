@@ -72,6 +72,8 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Paused"].exists)
 
         app.buttons["plan.routine.Push + Arms"].tap()
+        XCTAssertTrue(app.buttons["routine.edit"].waitForExistence(timeout: 5))
+        app.buttons["routine.edit"].tap()
         let sets = app.steppers["edit.sets.0025"]
         XCTAssertTrue(sets.waitForExistence(timeout: 5))
         // A Stepper with an explicit accessibilityIdentifier exposes its sub-buttons suffixed with that identifier.
@@ -92,7 +94,9 @@ final class PlanUITests: XCTestCase {
         scrollUntilExists(newRow)
         XCTAssertTrue(newRow.exists)
         app.buttons["edit.done"].tap()
-        app.buttons["plan.routine.Push + Arms"].tap()
+        // Back on the workout's detail: Uredi opens the saved workout again.
+        XCTAssertTrue(app.buttons["routine.edit"].waitForExistence(timeout: 5))
+        app.buttons["routine.edit"].tap()
         XCTAssertTrue(app.staticTexts["4 sets"].waitForExistence(timeout: 5))
     }
 

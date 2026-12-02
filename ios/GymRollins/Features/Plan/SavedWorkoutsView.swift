@@ -3,7 +3,7 @@ import GymData
 import SwiftUI
 
 /// Every saved workout, on the week or not (Switch and the rest-day suggestion pick from these), paused ones included,
-/// and "+ Workout". Each row says which days it's on.
+/// and "+ Workout". Each row says which days it's on and opens the workout's detail (`RoutineDetailView`).
 struct SavedWorkoutsView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var routines: [Routine] = []
@@ -15,10 +15,10 @@ struct SavedWorkoutsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 DisplayTitle(text: "Saved workouts")
+                // A workout opens its detail (Motra): what it trains, its sets, Začni; Uredi there edits it.
                 ForEach(routines) { routine in
-                    Button { editing = routine } label: { row(routine) }
+                    NavigationLink { RoutineDetailView(routine: routine) } label: { row(routine) }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("plan.routine.\(routine.name)")
                 }
                 GlassPillButton(title: "+ Workout", identifier: "plan.addRoutine") {

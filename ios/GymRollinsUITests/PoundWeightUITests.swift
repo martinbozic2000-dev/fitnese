@@ -29,6 +29,8 @@ final class PoundWeightUITests: XCTestCase {
         let push = app.buttons["plan.routine.Push + Arms"]
         XCTAssertTrue(push.waitForExistence(timeout: 5))
         push.tap()
+        XCTAssertTrue(app.buttons["routine.edit"].waitForExistence(timeout: 5))
+        app.buttons["routine.edit"].tap()
         // Incline dumbbell press is also planned at 45 lb, so read the bench's own stepper.
         let stepper = app.steppers["edit.weight.0025"]
         XCTAssertTrue(stepper.waitForExistence(timeout: 5))
