@@ -1,8 +1,9 @@
 import GymWatchLink
 import SwiftUI
 
-/// The next set: weight and reps (tap one, then turn the Digital Crown — weight moves by the phone's plate/dumbbell
-/// increment), Log set, and the rest countdown with +30s / Skip while resting.
+/// The middle page of a running workout: the rest on top while resting, then the shown exercise's sets — done ones with
+/// a ✓, the next one as a card (exercise name, kg × reps on the Digital Crown, ✓ logs it), the rest dimmed — and the
+/// previous / next exercise.
 struct SetPageView: View {
     @Environment(WatchAppModel.self) private var app
     let workout: WatchWorkout
@@ -11,26 +12,105 @@ struct SetPageView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 if let rest = app.workout.runningRest { RestBanner(rest: rest) }
-                if let next = workout.next {
-                    Text(next.exerciseName).font(.headline).lineLimit(2)
-                    Text(next.setLabel).font(.footnote).foregroundStyle(.secondary)
-                    if next.canLog {
-                        SetEditor(next: next)
-                    } else {
-                        Text(next.setDetail).font(.title3.weight(.semibold))
-                        Text("Log this set on your iPhone.").font(.footnote).foregroundStyle(.secondary)
+                header
+                if let rows = workout.sets, !rows.isEmpty {
+                    ForEach(rows) { row in
+                        if row.id == workout.next?.setId, let next = workout.next {
+                            CurrentSetCard(next: next, label: row.label)
+                        } else {
+                            SetRowView(row: row)
+                        }
                     }
-                } else {
-                    Text(workout.status).font(.headline)
-                    Text("Finish the workout on your iPhone.").font(.footnote).foregroundStyle(.secondary)
+                } else if let next = workout.next {
+                    CurrentSetCard(next: next, label: nil)
                 }
+                if workout.next == nil {
+                    Text(workout.status).font(.footnote).foregroundStyle(.secondary)
+                }
+                exerciseButtons
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if let number = workout.exerciseNumber, let count = workout.exerciseCount {
+                Text("Vaja \(number)/\(count)").font(.caption2).foregroundStyle(.secondary)
+            }
+            Text(workout.exerciseName ?? workout.next?.exerciseName ?? workout.name)
+                .font(.headline)
+                .lineLimit(2)
+        }
+    }
+
+    private var exerciseButtons: some View {
+        HStack {
+            Button { app.workout.show(.previous) } label: { Image(systemName: "chevron.backward") }
+                .disabled(!app.workout.canShow(.previous))
+                .accessibilityLabel("Prejšnja vaja")
+            Button { app.workout.show(.next) } label: { Image(systemName: "chevron.forward") }
+                .disabled(!app.workout.canShow(.next))
+                .accessibilityLabel("Naslednja vaja")
+        }
+        .padding(.top, 4)
+    }
 }
 
-/// Weight × reps with the Digital Crown, and Log set.
+/// A set that isn't next: its number, "8 × 100 kg", and a ✓ once done.
+struct SetRowView: View {
+    let row: WatchSetRow
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(row.label)
+                .font(.system(.body, design: .rounded).weight(.bold))
+                .foregroundStyle(row.label == "W" ? WatchTheme.warmup : .secondary)
+                .frame(width: 20)
+            Text(row.detail)
+                .font(.system(.body, design: .rounded).monospacedDigit())
+                .foregroundStyle(row.done ? .primary : .secondary)
+            Spacer(minLength: 0)
+            if row.done {
+                Image(systemName: "checkmark").font(.footnote.weight(.black)).foregroundStyle(WatchTheme.success)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .opacity(row.done ? 1 : 0.7)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The set to log: "» Serija 2", kg × reps (tap one, turn the Digital Crown) and ✓.
+struct CurrentSetCard: View {
+    @Environment(WatchAppModel.self) private var app
+    let next: WatchNextSet
+    let label: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: "chevron.forward.2")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(WatchTheme.accent)
+            if next.canLog {
+                SetEditor(next: next)
+            } else {
+                Text(next.setDetail).font(.title3.weight(.semibold))
+                Text("To serijo zapiši na iPhonu.").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 12).fill(WatchTheme.accent.opacity(0.18)))
+    }
+
+    private var title: String {
+        guard let label else { return next.setLabel }
+        return label == "W" ? "Ogrevanje" : "Serija \(label)"
+    }
+}
+
+/// Weight × reps with the Digital Crown, and ✓.
 struct SetEditor: View {
     enum Field: Hashable { case weight, reps }
 
@@ -43,26 +123,28 @@ struct SetEditor: View {
     @State private var lastDetent = 0
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 6) {
-                value(WatchFormat.weight(app.workout.weight ?? next.weight), unit: next.grid.unit.rawValue, field: .weight)
-                Text("\u{00D7}").foregroundStyle(.secondary)
-                value("\(app.workout.reps ?? next.reps)", unit: "reps", field: .reps)
-            }
-            .focusable()
-            .focused($crownFocused)
-            .digitalCrownRotation($crown, from: -10_000, through: 10_000, by: 1, sensitivity: .medium,
-                                  isContinuous: true, isHapticFeedbackEnabled: true)
-            .onChange(of: crown) { _, value in turn(to: value) }
+        HStack(spacing: 4) {
+            value("\(app.workout.reps ?? next.reps)", unit: "pon.", field: .reps)
+            Text("\u{00D7}").foregroundStyle(.secondary)
+            value(WatchFormat.weight(app.workout.weight ?? next.weight), unit: next.grid.unit.rawValue, field: .weight)
             Button {
                 app.workout.logSet()
             } label: {
-                Text(app.workout.isLogging ? "Logging…" : "Log set").frame(maxWidth: .infinity)
+                Image(systemName: app.workout.isLogging ? "hourglass" : "checkmark")
+                    .font(.body.weight(.black))
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(WatchTheme.accent))
+                    .foregroundStyle(.white)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(WatchTheme.accent)
+            .buttonStyle(.plain)
             .disabled(app.workout.isLogging)
+            .accessibilityLabel("Potrdi serijo")
         }
+        .focusable()
+        .focused($crownFocused)
+        .digitalCrownRotation($crown, from: -10_000, through: 10_000, by: 1, sensitivity: .medium,
+                              isContinuous: true, isHapticFeedbackEnabled: true)
+        .onChange(of: crown) { _, value in turn(to: value) }
         .onAppear { crownFocused = true }
     }
 
@@ -73,6 +155,8 @@ struct SetEditor: View {
         } label: {
             VStack(spacing: 0) {
                 Text(text).font(.system(.title3, design: .rounded).monospacedDigit().weight(.bold))
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
                 Text(unit).font(.caption2).foregroundStyle(.secondary)
             }
             .padding(.vertical, 2)
@@ -81,8 +165,8 @@ struct SetEditor: View {
                 .stroke(self.field == field ? WatchTheme.accent : Color.clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(field == .weight ? "Weight \(text) \(unit)" : "\(text) reps")
-        .accessibilityHint("Turn the Digital Crown to change")
+        .accessibilityLabel(field == .weight ? "Teža \(text) \(unit)" : "\(text) ponovitev")
+        .accessibilityHint("Zavrti kronico za spremembo")
     }
 
     /// One crown detent = one grid step (weight) or one rep.
@@ -98,7 +182,7 @@ struct SetEditor: View {
     }
 }
 
-/// The phone's rest: countdown, +30s, Skip.
+/// The phone's rest: countdown, +30 s, Preskoči.
 struct RestBanner: View {
     @Environment(WatchAppModel.self) private var app
     let rest: WatchRest
@@ -106,15 +190,15 @@ struct RestBanner: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack {
-                Text("Rest").font(.footnote).foregroundStyle(.secondary)
+                Text("Odmor").font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 Text(timerInterval: Date()...max(Date(), rest.endsAt), countsDown: true)
                     .font(.system(.title2, design: .rounded).monospacedDigit().weight(.bold))
                     .foregroundStyle(WatchTheme.accent)
             }
             HStack {
-                Button("+30s") { app.workout.addRest() }
-                Button("Skip") { app.workout.skipRest() }
+                Button("+30 s") { app.workout.addRest() }
+                Button("Preskoči") { app.workout.skipRest() }
             }
             .font(.footnote)
         }

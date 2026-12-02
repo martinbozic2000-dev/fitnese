@@ -59,6 +59,41 @@ extension AppEnvironment {
         }
     }
 
+    /// Starts one of the owner's routines from the watch ("Predloge"). False when a workout is already running or the
+    /// routine is gone or empty.
+    @discardableResult
+    func startRoutineFromWatch(_ id: UUID) -> Bool {
+        guard session == nil, let routine = try? routines.routine(id), !routine.exercises.isEmpty else { return false }
+        startSession(routine: routine)
+        return session != nil
+    }
+
+    /// Finishes the running workout from the watch ("Končaj"): done sets are saved, undone ones dropped, and the
+    /// workout screen closes on the phone.
+    @discardableResult
+    func finishFromWatch(_ id: UUID) -> Bool {
+        guard let session, session.workout.id == id else { return false }
+        do {
+            _ = try session.finish(discardingUndone: true)
+        } catch {
+            Self.log.error("Finishing from the watch failed: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+        _ = recordGymEquipment(from: session.workout)
+        dataChanged()
+        endSession()
+        return true
+    }
+
+    /// Workouts started this week (Monday on), for the watch's home.
+    var workoutsThisWeek: Int {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .current
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: now()) else { return 0 }
+        let recent = (try? workouts.recent(limit: 30)) ?? []
+        return recent.filter { week.contains($0.startedAt) }.count
+    }
+
     /// When each routine was last trained (for the rest-day suggestion).
     func lastDoneByRoutine() -> [UUID: Date] {
         let recent = (try? workouts.recent(limit: 60)) ?? []
@@ -79,7 +114,22 @@ extension AppEnvironment {
                                                exercise: { library.exercise($0) },
                                                watchRecordsHealth: { health.isClaimedByWatch($0) })
         return WatchSyncController.Snapshot(workout: workout, today: workout == nil ? watchToday : nil,
-                                            healthEnabled: health.isEnabled)
+                                            healthEnabled: health.isEnabled,
+                                            weekWorkouts: workout == nil ? watchWeekWorkouts : nil,
+                                            routines: workout == nil ? watchRoutines : nil)
+    }
+
+    private var watchWeekWorkouts: Int {
+        _ = dataRevision // re-send when a workout is saved
+        return workoutsThisWeek
+    }
+
+    /// The routines the watch offers ("Predloge"): not paused, with exercises.
+    private var watchRoutines: [WatchRoutine] {
+        _ = planRevision // re-send when the plan changes
+        let all = (try? routines.all()) ?? []
+        return all.filter { !$0.paused && !$0.exercises.isEmpty }
+            .map { WatchRoutine(id: $0.id, name: $0.name, exerciseCount: $0.exercises.count) }
     }
 
     private var watchToday: WatchToday? {
@@ -116,6 +166,8 @@ extension AppEnvironment {
                 self?.health.markRecordedByWatch($0)
                 self?.exportToHealth()
                 self?.healthRecordedByWatch($0) // plan 40: read what the watch measured
-            })
+            },
+            startRoutine: { [weak self] in self?.startRoutineFromWatch($0) ?? false },
+            finish: { [weak self] in self?.finishFromWatch($0) ?? false })
     }
 }

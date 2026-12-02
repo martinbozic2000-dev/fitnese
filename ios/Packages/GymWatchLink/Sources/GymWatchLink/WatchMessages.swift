@@ -34,6 +34,36 @@ public struct WatchRest: Codable, Sendable, Equatable {
     }
 }
 
+/// One set of the exercise the phone shows, for the watch's set list.
+public struct WatchSetRow: Codable, Sendable, Equatable, Identifiable {
+    public let id: UUID
+    /// "W" (warm-up) or the working set's number.
+    public let label: String
+    /// "10 × 35 kg", "45 s".
+    public let detail: String
+    public let done: Bool
+
+    public init(id: UUID, label: String, detail: String, done: Bool) {
+        self.id = id
+        self.label = label
+        self.detail = detail
+        self.done = done
+    }
+}
+
+/// A routine the watch can start ("Predloge").
+public struct WatchRoutine: Codable, Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public let name: String
+    public let exerciseCount: Int
+
+    public init(id: UUID, name: String, exerciseCount: Int) {
+        self.id = id
+        self.name = name
+        self.exerciseCount = exerciseCount
+    }
+}
+
 /// The set a Log set tap completes: the next undone set of the exercise the phone shows (Live Activity rules).
 public struct WatchNextSet: Codable, Sendable, Equatable {
     public let entryId: UUID
@@ -80,10 +110,27 @@ public struct WatchWorkout: Codable, Sendable, Equatable {
     public let hasNext: Bool
     /// The phone accepted this watch's claim to write the workout to Apple Health.
     public let watchRecordsHealth: Bool
+    /// The shown exercise's name and its sets (nil from an older phone).
+    public let exerciseName: String?
+    public let sets: [WatchSetRow]?
+    /// The shown exercise's place in the workout ("2/6").
+    public let exerciseNumber: Int?
+    public let exerciseCount: Int?
+    /// Weight × reps of every done set so far, in `unit`.
+    public let liftedTotal: Double?
+    public let unit: WatchWeightUnit?
 
     public init(id: UUID, name: String, startedAt: Date, pausedSeconds: TimeInterval, pausedAt: Date?,
                 next: WatchNextSet?, status: String, rest: WatchRest?, hasPrevious: Bool, hasNext: Bool,
-                watchRecordsHealth: Bool) {
+                watchRecordsHealth: Bool, exerciseName: String? = nil, sets: [WatchSetRow]? = nil,
+                exerciseNumber: Int? = nil, exerciseCount: Int? = nil, liftedTotal: Double? = nil,
+                unit: WatchWeightUnit? = nil) {
+        self.exerciseName = exerciseName
+        self.sets = sets
+        self.exerciseNumber = exerciseNumber
+        self.exerciseCount = exerciseCount
+        self.liftedTotal = liftedTotal
+        self.unit = unit
         self.id = id
         self.name = name
         self.startedAt = startedAt
@@ -138,9 +185,14 @@ public struct WatchState: Codable, Sendable, Equatable {
     public let today: WatchToday?
     /// Apple Health is on in the phone app.
     public let healthEnabled: Bool
+    /// Workouts finished this week (Monday on), and the routines the watch can start (nil from an older phone).
+    public let weekWorkouts: Int?
+    public let routines: [WatchRoutine]?
 
     public init(sentAt: Date, workout: WatchWorkout?, lastEnded: WatchEndedWorkout?, today: WatchToday?,
-                healthEnabled: Bool) {
+                healthEnabled: Bool, weekWorkouts: Int? = nil, routines: [WatchRoutine]? = nil) {
+        self.weekWorkouts = weekWorkouts
+        self.routines = routines
         self.sentAt = sentAt
         self.workout = workout
         self.lastEnded = lastEnded
@@ -151,7 +203,8 @@ public struct WatchState: Codable, Sendable, Equatable {
     /// Same content, whenever it was sent (the phone only pushes real changes).
     public func hasSameContent(as other: WatchState) -> Bool {
         workout == other.workout && lastEnded == other.lastEnded && today == other.today
-            && healthEnabled == other.healthEnabled
+            && healthEnabled == other.healthEnabled && weekWorkouts == other.weekWorkouts
+            && routines == other.routines
     }
 }
 
@@ -170,6 +223,14 @@ public enum WatchAction: Codable, Sendable, Equatable {
     case showExercise(workoutId: UUID, fromEntryId: UUID, direction: WatchDirection)
     /// Start today's planned workout (only when none is running).
     case startToday
+    /// Start one of the owner's routines (only when none is running).
+    case startRoutine(routineId: UUID)
+    /// One more set for the exercise the watch shows.
+    case addSet(workoutId: UUID, entryId: UUID)
+    /// Pause or resume the workout clock.
+    case togglePause(workoutId: UUID)
+    /// Finish the workout: done sets are saved, undone ones dropped.
+    case finish(workoutId: UUID)
     /// The watch's workout session runs for `workoutId` and would like to write the Health workout.
     case healthClaim(workoutId: UUID)
     /// The watch saved the Health workout for `workoutId`.
@@ -180,9 +241,10 @@ public enum WatchAction: Codable, Sendable, Equatable {
     public var workoutId: UUID? {
         switch self {
         case .logSet(let id, _, _, _, _, _), .extendRest(let id, _, _, _), .skipRest(let id, _, _),
-             .showExercise(let id, _, _), .healthClaim(let id), .healthRecorded(let id, _, _):
+             .showExercise(let id, _, _), .healthClaim(let id), .healthRecorded(let id, _, _),
+             .addSet(let id, _), .togglePause(let id), .finish(let id):
             id
-        case .startToday, .requestState:
+        case .startToday, .startRoutine, .requestState:
             nil
         }
     }

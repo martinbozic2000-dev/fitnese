@@ -18,13 +18,49 @@ enum WatchStateMapper {
         let next = nextSet(content, workout: workout, profile: profile, exercise: exercise)
         let rest = content.restStartedAt.flatMap { start in content.restEndsAt.map { WatchRest(startedAt: start, endsAt: $0) } }
         let shown = content.entryId
+        let shownIndex = shown.flatMap { id in workout.entries.firstIndex { $0.id == id } }
+        let shownEntry = shownIndex.map { workout.entries[$0] }
+        let shownExercise = shownEntry.flatMap { exercise($0.exerciseId) }
         return WatchWorkout(
             id: workout.id, name: workout.name, startedAt: session.clock.startedAt,
             pausedSeconds: session.clock.pausedSeconds, pausedAt: session.clock.pausedAt, next: next,
             status: content.setLabel, rest: rest,
             hasPrevious: shown.flatMap { WorkoutActivityContent.neighbor(of: $0, step: .previous, in: workout) } != nil,
             hasNext: shown.flatMap { WorkoutActivityContent.neighbor(of: $0, step: .next, in: workout) } != nil,
-            watchRecordsHealth: watchRecordsHealth(workout.id))
+            watchRecordsHealth: watchRecordsHealth(workout.id),
+            exerciseName: shownEntry.map { DisplayName.of(shownExercise?.name ?? $0.exerciseId) },
+            sets: shownEntry.map { rows($0, exercise: shownExercise, unit: profile.unit) },
+            exerciseNumber: shownIndex.map { $0 + 1 }, exerciseCount: workout.entries.count,
+            liftedTotal: liftedTotal(workout, unit: profile.unit), unit: watchUnit(profile.unit))
+    }
+
+    /// The shown exercise's sets for the watch's list: "W" / "1", "8 × 100 kg", done.
+    static func rows(_ entry: WorkoutEntry, exercise: Exercise?, unit: WeightUnit) -> [WatchSetRow] {
+        let ordinals = SetOrdinal.ordinals(for: entry.sets)
+        let mode = SetFieldFormat.mode(exercise: exercise, sets: entry.sets)
+        return entry.sets.enumerated().map { index, set in
+            WatchSetRow(id: set.id, label: ordinals[index].workingPosition.map(String.init) ?? "W",
+                        detail: detail(set, mode: mode, unit: unit), done: set.done)
+        }
+    }
+
+    private static func detail(_ set: WorkoutSet, mode: ExerciseMode, unit: WeightUnit) -> String {
+        switch mode {
+        case .reps:
+            guard set.weightKg > 0 else { return "\(set.reps) pon." }
+            let load = WeightFormatter.format(kg: set.weightKg, lb: set.weightLb, unit: unit, includeSecondary: false)
+            return "\(set.reps) \u{00D7} \(load)"
+        case .time:
+            return "\(set.sec ?? 0) s"
+        case .cardio:
+            return "\(SetFieldFormat.display(.minutes(set.id), set: set, unit: unit)) min"
+        }
+    }
+
+    /// Weight × reps of every done set, in `unit` (Motra's "Total KG lifted").
+    static func liftedTotal(_ workout: Workout, unit: WeightUnit) -> Double {
+        workout.entries.flatMap(\.sets).filter(\.done)
+            .reduce(0) { $0 + $1.weight.value(in: unit) * Double($1.reps) }
     }
 
     /// The Digital Crown's grid for `exercise`: the barbell (plates) or dumbbell/machine increment, in the user's unit.

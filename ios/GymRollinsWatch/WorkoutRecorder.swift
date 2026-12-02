@@ -16,6 +16,8 @@ final class WorkoutRecorder: NSObject {
     private(set) var status = WatchRecorderStatus.idle
     /// Beats per minute, latest sample.
     private(set) var heartRate: Double?
+    /// Active kilocalories so far in this session.
+    private(set) var activeCalories: Double?
     /// A start/end is in progress (the coordinator waits for it).
     private(set) var isBusy = false
     private(set) var lastError: String?
@@ -174,6 +176,7 @@ final class WorkoutRecorder: NSObject {
         builder = nil
         workoutName = nil
         heartRate = nil
+        activeCalories = nil
         status = .idle
     }
 
@@ -185,6 +188,7 @@ final class WorkoutRecorder: NSObject {
     }
 
     fileprivate func setHeartRate(_ bpm: Double) { heartRate = bpm }
+    fileprivate func setActiveCalories(_ kcal: Double) { activeCalories = kcal }
 
     // MARK: HealthKit calls (completion handlers, main actor)
 
@@ -254,6 +258,11 @@ extension WorkoutRecorder: HKWorkoutSessionDelegate {
 
 extension WorkoutRecorder: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
+        let energyType = HKQuantityType(.activeEnergyBurned)
+        if collectedTypes.contains(energyType),
+           let kcal = workoutBuilder.statistics(for: energyType)?.sumQuantity()?.doubleValue(for: .kilocalorie()) {
+            Task { @MainActor in self.setActiveCalories(kcal) }
+        }
         guard collectedTypes.contains(Self.heartRateType),
               let bpm = workoutBuilder.statistics(for: Self.heartRateType)?.mostRecentQuantity()?
                 .doubleValue(for: Self.beatsPerMinute) else { return }

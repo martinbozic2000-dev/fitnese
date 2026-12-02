@@ -71,6 +71,10 @@ struct LogView: View {
             .fullScreenCover(isPresented: $showWorkout) {
                 if let session = env.session { WorkoutFlowView(session: session) }
             }
+            // Finished on the watch: the workout screen has nothing left to show.
+            .onChange(of: env.session == nil) { _, ended in
+                if ended { showWorkout = false }
+            }
             .task(id: env.dataRevision) { reload() }
         }
     }

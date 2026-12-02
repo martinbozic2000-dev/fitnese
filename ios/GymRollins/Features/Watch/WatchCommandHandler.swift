@@ -29,6 +29,10 @@ final class WatchCommandHandler {
         var acceptClaim: @MainActor (UUID) -> Void
         /// The watch wrote this workout to Health.
         var recorded: @MainActor (UUID) -> Void
+        /// Starts a routine; false when it can't (one is running, or it's gone).
+        var startRoutine: @MainActor (UUID) -> Bool = { _ in false }
+        /// Finishes the running workout (done sets saved, undone dropped); false when it couldn't.
+        var finish: @MainActor (UUID) -> Bool = { _ in false }
     }
 
     static let ledgerKey = "watchCommandLedger"
@@ -66,6 +70,25 @@ final class WatchCommandHandler {
         case .startToday:
             guard hooks.session() == nil else { return .ignored }
             return hooks.startToday() ? .applied : .ignored
+        case .startRoutine(let routineId):
+            guard hooks.session() == nil else { return .ignored }
+            return hooks.startRoutine(routineId) ? .applied : .ignored
+        case .addSet(let workoutId, let entryId):
+            guard let session = hooks.session(), session.workout.id == workoutId, session.workout.endedAt == nil,
+                  session.entry(entryId) != nil else { return .ignored }
+            session.addSet(entryId: entryId)
+            return .applied
+        case .togglePause(let workoutId):
+            guard let session = hooks.session(), session.workout.id == workoutId, session.workout.endedAt == nil else {
+                return .ignored
+            }
+            session.togglePause()
+            return .applied
+        case .finish(let workoutId):
+            guard let session = hooks.session(), session.workout.id == workoutId, session.workout.endedAt == nil else {
+                return .ignored
+            }
+            return hooks.finish(workoutId) ? .applied : .ignored
         case .healthClaim(let workoutId):
             let running = hooks.session().flatMap { $0.workout.endedAt == nil && !$0.isAbandoned ? $0.workout.id : nil }
             guard WatchHealthRules.phoneAcceptsClaim(workoutId: workoutId, runningWorkoutId: running,
@@ -104,7 +127,7 @@ final class WatchCommandHandler {
         case .showExercise(let workoutId, let fromEntryId, let direction):
             return .showExercise(workoutId: workoutId, fromEntryId: fromEntryId,
                                  step: direction == .next ? .next : .previous)
-        case .startToday, .healthClaim, .healthRecorded, .requestState:
+        case .startToday, .startRoutine, .addSet, .togglePause, .finish, .healthClaim, .healthRecorded, .requestState:
             return nil
         }
     }

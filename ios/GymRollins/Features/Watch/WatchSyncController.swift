@@ -25,6 +25,9 @@ final class WatchSyncController {
         var workout: WatchWorkout?
         var today: WatchToday?
         var healthEnabled: Bool
+        /// Workouts finished this week and the routines the watch can start ("Predloge").
+        var weekWorkouts: Int? = nil
+        var routines: [WatchRoutine]? = nil
     }
 
     static let lastEndedKey = "watchLastEndedWorkout"
@@ -74,7 +77,8 @@ final class WatchSyncController {
         }
         setRunning(current)
         let state = WatchState(sentAt: now(), workout: snapshot.workout, lastEnded: lastEnded, today: snapshot.today,
-                               healthEnabled: snapshot.healthEnabled)
+                               healthEnabled: snapshot.healthEnabled, weekWorkouts: snapshot.weekWorkouts,
+                               routines: snapshot.routines)
         guard force || !(lastSent?.hasSameContent(as: state) ?? false) else { return }
         lastSent = state
         transport.push(state)

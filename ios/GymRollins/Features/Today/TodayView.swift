@@ -165,6 +165,10 @@ struct TodayView: View {
             .onReceive(NotificationCenter.default.publisher(for: .resumeWorkoutRequested)) { _ in
                 if env.session != nil { showWorkout = true }
             }
+            // Finished on the watch: the workout screen has nothing left to show.
+            .onChange(of: env.session == nil) { _, ended in
+                if ended { showWorkout = false }
+            }
         }
     }
 

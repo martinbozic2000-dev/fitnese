@@ -57,6 +57,21 @@ import Testing
         #expect(abs(set.weightKg - UnitConverter.toKg(145, from: .lb)) < 1e-9)
     }
 
+    @Test func addSetAndPauseApplyOnlyToTheRunningWorkout() {
+        let s = Fixture.makeSession(clock)
+        recorder.session = s
+        let handler = makeHandler()
+        let entry = s.workout.entries[0]
+        #expect(handler.handle(command(.addSet(workoutId: s.workout.id, entryId: entry.id))) == .applied)
+        #expect(s.workout.entries[0].sets.count == entry.sets.count + 1)
+        #expect(handler.handle(command(.addSet(workoutId: UUID(), entryId: entry.id))) == .ignored)
+        #expect(handler.handle(command(.togglePause(workoutId: s.workout.id))) == .applied)
+        #expect(s.isPaused)
+        // Finish and start need the environment: without those hooks the defaults refuse.
+        #expect(handler.handle(command(.finish(workoutId: s.workout.id))) == .ignored)
+        #expect(handler.handle(command(.startRoutine(routineId: UUID()))) == .ignored) // a workout is running
+    }
+
     @Test func anUnchangedWeightKeepsThePlannedKilograms() {
         let s = Fixture.makeSession(clock)
         recorder.session = s

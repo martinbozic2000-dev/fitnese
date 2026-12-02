@@ -19,7 +19,7 @@ public final class WatchWorkoutModel {
     public static let extraRest: TimeInterval = 30
     /// A Log set the phone hasn't answered within this long may be tapped again.
     public static let pendingTimeout: TimeInterval = 5
-    public static let openPhoneNotice = "Open Fitnese on iPhone"
+    public static let openPhoneNotice = "Odpri Fitnese na iPhonu"
 
     public private(set) var state: WatchState?
     /// A one-line message for the user (e.g. the phone isn't reachable), nil when there's nothing to say.
@@ -30,6 +30,8 @@ public final class WatchWorkoutModel {
     /// Clears `pending` once `pendingTimeout` passes without an answer, so the screen stops showing "Logging…" by
     /// itself (`isLogging` alone depends on the time, which nothing observes).
     @ObservationIgnored private(set) var pendingExpiry: Task<Void, Never>?
+    /// The last entry a next set belonged to (Add set once every set of it is done).
+    private var lastEntryId: UUID?
     /// The rest whose end already buzzed (`startedAt`).
     private var buzzedRest: Date?
 
@@ -55,6 +57,8 @@ public final class WatchWorkoutModel {
     public func receive(_ newState: WatchState) -> Bool {
         if let state, newState.sentAt < state.sentAt { return false }
         state = newState
+        if let entryId = newState.workout?.next?.entryId { lastEntryId = entryId }
+        if newState.workout == nil { lastEntryId = nil }
         if let edit, edit.setId != newState.workout?.next?.setId { self.edit = nil }
         // Any answer from the phone ends the wait: the set was logged (another set is shown) or the tap didn't apply
         // (the phone sends its state back). A repeated tap is harmless — the phone ignores a set that isn't next.
@@ -119,6 +123,35 @@ public final class WatchWorkoutModel {
     public func show(_ direction: WatchDirection) {
         guard let workout, let next, canShow(direction) else { return }
         send(.showExercise(workoutId: workout.id, fromEntryId: next.entryId, direction: direction))
+    }
+
+    /// One more set for the exercise the watch shows.
+    public func addSet() {
+        guard let workout, let entryId = shownEntryId else { return }
+        send(.addSet(workoutId: workout.id, entryId: entryId))
+    }
+
+    /// The entry the watch shows: the next set's, else (every set done) the last one the phone named.
+    public var shownEntryId: UUID? { next?.entryId ?? lastEntryId }
+
+    public func togglePause() {
+        guard let workout else { return }
+        send(.togglePause(workoutId: workout.id))
+    }
+
+    /// Ends the workout on the phone (done sets saved, undone dropped).
+    public func finish() {
+        guard let workout else { return }
+        send(.finish(workoutId: workout.id))
+    }
+
+    /// Starts one of the owner's routines; needs the phone right now (nothing is queued).
+    public func start(routineId: UUID) {
+        guard sender.isReachable, send(.startRoutine(routineId: routineId), reachableOnly: true) else {
+            notice = Self.openPhoneNotice
+            return
+        }
+        notice = nil
     }
 
     /// Asks the phone to start today's workout; needs the phone right now (nothing is queued).
