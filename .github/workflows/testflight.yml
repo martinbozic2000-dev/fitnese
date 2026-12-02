@@ -44,7 +44,6 @@ jobs:
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
-          echo "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY" || { echo "::error::ASC_KEY_P8 is not a .p8 private key"; exit 1; }
 
       - name: Keep the monthly schedule alive
         if: github.event_name == 'schedule'
@@ -69,10 +68,47 @@ jobs:
       - name: Write the API key
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        # Accepts the .p8 file as is, the file base64-encoded, or only the key body without the BEGIN/END lines.
+        # Prints only lengths and shapes, never the key.
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+          KEY="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          python3 - "$KEY" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["ASC_KEY_P8"].replace("\r", "").strip()
+          print(f"secret: {len(raw)} chars, {raw.count(chr(10)) + 1} lines, header={'BEGIN PRIVATE KEY' in raw}")
+          def body_ok(b64):
+              try:
+                  der = base64.b64decode(b64, validate=True)
+              except Exception:
+                  return False
+              return len(der) > 100 and der[0] == 0x30
+          if "BEGIN PRIVATE KEY" not in raw:
+              compact = re.sub(r"\s+", "", raw)
+              try:
+                  decoded = base64.b64decode(compact, validate=True).decode()
+              except Exception:
+                  decoded = ""
+              if "BEGIN PRIVATE KEY" in decoded:
+                  print("secret was the whole .p8 file, base64-encoded")
+                  raw = decoded.strip()
+              elif body_ok(compact):
+                  print("secret was the key body without BEGIN/END lines")
+                  lines = [compact[i:i + 64] for i in range(0, len(compact), 64)]
+                  raw = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----"
+              else:
+                  print("::error::ASC_KEY_P8 is not the .p8 key. Open AuthKey_6SUT868F44.p8 in Notepad, copy ALL of it "
+                        "(including the BEGIN and END lines) and paste it as the secret's value.")
+                  sys.exit(1)
+          body = re.sub(r"-----[A-Z ]+-----|\s+", "", raw)
+          if not body_ok(body):
+              print("::error::ASC_KEY_P8 has the BEGIN line but the key inside is damaged. Paste the whole file again.")
+              sys.exit(1)
+          with open(sys.argv[1], "w") as f:
+              f.write(raw + "\n")
+          print("key file written")
+          PY
+          echo "KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
       - name: Generate the Xcode project (watch app embedded)
         working-directory: ios
@@ -114,7 +150,7 @@ jobs:
 
       - name: Keep the logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: xcode-logs
           path: |
