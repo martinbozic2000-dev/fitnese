@@ -18,12 +18,10 @@ final class EmptyStatesUITests: XCTestCase {
         XCTAssertTrue(app.textFields["edit.name"].waitForExistence(timeout: 5))
     }
 
-    func testTodayEmptyPlanStateOffersAskClaude() {
+    /// Fitnese has no server (empty API_URL), so the empty plan offers no Claude connector.
+    func testTodayEmptyPlanStateHasNoAskClaudeWithoutAServer() {
         XCTAssertTrue(app.staticTexts["today.empty.title"].waitForExistence(timeout: 5))
-        app.buttons["today.empty.askClaude"].tap()
-        XCTAssertTrue(app.staticTexts["today.askClaude.prompt"].waitForExistence(timeout: 5))
-        app.buttons["today.askClaude.open"].tap()
-        XCTAssertTrue(app.staticTexts["claude.status"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["today.empty.askClaude"].exists)
     }
 
     func testLogEmptyStateOffersStartWorkoutAndImport() {

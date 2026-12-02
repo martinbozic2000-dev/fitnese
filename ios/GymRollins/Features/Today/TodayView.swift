@@ -530,13 +530,17 @@ struct TodayView: View {
     private var emptyPlanState: some View {
         VStack(spacing: 12) {
             Text("No plan yet").font(.headline).accessibilityIdentifier("today.empty.title")
-            Text("Build a workout to get started, or let Claude plan your week.")
+            Text(env.sync.isAvailable ? "Build a workout to get started, or let Claude plan your week."
+                                      : "Build a workout to get started.")
                 .font(.subheadline).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
             SecondaryGlassButton(title: "Create a Workout", identifier: "today.empty.createRoutine") {
                 newRoutine = env.newRoutineDraft()
             }
-            SecondaryGlassButton(title: "Ask Claude to Build One", identifier: "today.empty.askClaude") {
-                showAskClaude = true
+            // No server in Fitnese: the Claude connector can't connect, so don't offer it.
+            if env.sync.isAvailable {
+                SecondaryGlassButton(title: "Ask Claude to Build One", identifier: "today.empty.askClaude") {
+                    showAskClaude = true
+                }
             }
         }
         .frame(maxWidth: .infinity)
