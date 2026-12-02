@@ -37,6 +37,8 @@ struct LoggingView: View {
     /// its set's value. Every keystroke is written as it goes; the edit ends when focus leaves the box, on "Done",
     /// before logging, starting or a structural edit, and when the screen goes away.
     @State private var edit: SetEdit?
+    /// "Vse serije" (true) or "Samo ta serija" for a typed weight: kept while the screen is open.
+    @State private var weightCarries = true
     /// Bumped when the list starts scrolling or focus moves: closes an open swipe-to-delete button.
     @State private var swipeCloser = 0
 
@@ -83,7 +85,8 @@ struct LoggingView: View {
                                     canMoveNext: canMoveFocus(1, sets: sets),
                                     movePrevious: { moveFocus(-1, sets: sets) },
                                     moveNext: { moveFocus(1, sets: sets) },
-                                    done: { focus = nil })
+                                    done: { focus = nil },
+                                    carries: weightScope(sets))
                     }
                 }
             } else {
@@ -564,7 +567,27 @@ extension LoggingView {
                     if let edit, edit.field == field { return edit.text }
                     return SetFieldFormat.display(field, set: set, unit: env.profile.unit)
                 },
-                set: { edit = model.type($0, in: field, continuing: edit, unit: env.profile.unit) })
+                set: {
+                    edit = model.type($0, in: field, continuing: edit, unit: env.profile.unit,
+                                      carries: Self.isWeight(field) ? weightCarries : true)
+                })
+    }
+
+    private static func isWeight(_ field: SetField) -> Bool {
+        if case .weight = field { return true }
+        return false
+    }
+
+    /// The "Vse serije / Samo ta serija" choice while a weight box is focused and later sets would take its value;
+    /// switching it mid-edit writes or takes back the later sets' weight at once.
+    private func weightScope(_ sets: [WorkoutSet]) -> Binding<Bool>? {
+        guard let field = focus, Self.isWeight(field) else { return nil }
+        let current = edit?.field == field ? edit : SetEdit(field: field, sets: sets, unit: env.profile.unit)
+        guard current?.hasFollowers == true else { return nil }
+        return Binding(get: { weightCarries }, set: { carries in
+            weightCarries = carries
+            if let edit, edit.field == field { self.edit = model.rescope(edit, carries: carries) }
+        })
     }
 
     /// Every box on the screen in order: each set top to bottom, within a set the mode's field order.

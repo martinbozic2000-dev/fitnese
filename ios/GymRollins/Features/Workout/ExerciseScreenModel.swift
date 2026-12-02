@@ -94,11 +94,22 @@ enum ExerciseScreenModel {
     /// One keystroke in `field`'s box: continues `edit` when it is that box's, else starts one from the sets as they
     /// are now (`SetEdit`), and writes what the text means for the edited set and the sets that follow it, in one
     /// save. Returns the edit to keep until the box is left; nil once the set is gone.
-    func type(_ text: String, in field: SetField, continuing edit: SetEdit?, unit: WeightUnit) -> SetEdit? {
-        let current = edit?.field == field ? edit : sets.flatMap { SetEdit(field: field, sets: $0, unit: unit) }
+    /// `carries`: for a new edit, whether the value goes to the later sets too (`SetEdit.carries`).
+    func type(_ text: String, in field: SetField, continuing edit: SetEdit?, unit: WeightUnit,
+              carries: Bool = true) -> SetEdit? {
+        let current = edit?.field == field
+            ? edit : sets.flatMap { SetEdit(field: field, sets: $0, unit: unit, carries: carries) }
         guard let typed = current?.typing(text) else { return nil }
         updateSets(typed.changes)
         return typed
+    }
+
+    /// "Vse serije" / "Samo ta serija" switched while a box is edited: the later sets take the typed value, or go back
+    /// to theirs, in one save.
+    func rescope(_ edit: SetEdit, carries: Bool) -> SetEdit {
+        let scoped = edit.carrying(carries)
+        updateSets(scoped.changes)
+        return scoped
     }
 
     func addSet() {
