@@ -10,12 +10,22 @@ struct FlowLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let sizes = measured(subviews, maxWidth: proposal.width ?? .infinity).map(\.size)
         let lines = Self.lines(widths: sizes.map(\.width), maxWidth: proposal.width ?? .infinity, spacing: spacing)
-        let height = lines.enumerated().reduce(CGFloat(0)) { total, line in
-            total + (line.offset > 0 ? lineSpacing : 0) + (line.element.map { sizes[$0].height }.max() ?? 0)
+        // Plain loops with explicit CGFloat types: the chained closures timed out the type checker on the CI Mac.
+        var height: CGFloat = 0
+        var width: CGFloat = 0
+        for (offset, line) in lines.enumerated() {
+            var lineHeight: CGFloat = 0
+            var lineWidth: CGFloat = 0
+            for index in line {
+                lineHeight = Swift.max(lineHeight, sizes[index].height)
+                lineWidth += sizes[index].width
+            }
+            let gaps = CGFloat(Swift.max(line.count - 1, 0))
+            lineWidth += spacing * gaps
+            if offset > 0 { height += lineSpacing }
+            height += lineHeight
+            width = Swift.max(width, lineWidth)
         }
-        let width = lines.map { line in
-            line.map { sizes[$0].width }.reduce(0, +) + spacing * CGFloat(max(line.count - 1, 0))
-        }.max() ?? 0
         return CGSize(width: proposal.width ?? width, height: height)
     }
 
