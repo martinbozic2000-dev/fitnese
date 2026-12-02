@@ -227,9 +227,9 @@ import Testing
         #expect(s.workout.entries[2].sets[0].done)
     }
 
-    /// A rest that ran out while the logging screen was closed is cleared centrally, so re-entering
-    /// shows "Log Set" instead of a stuck 0:00 bar; the completion is counted once for the haptic.
-    @Test func expiredRestIsClearedOnRead() {
+    /// A rest that ran out keeps running as overtime ("+0:01") until the next set or Skip; its end is counted once,
+    /// centrally, for the haptic.
+    @Test func expiredRestKeepsRunningAsOvertime() {
         let spy = Spy()
         var now = Date(timeIntervalSince1970: 1_100)
         let s = make(spy, now: { now })
@@ -237,10 +237,10 @@ import Testing
         #expect(s.activeRest(at: Date(timeIntervalSince1970: 1_130))?.duration == 60)
         #expect(s.restCompletions == 0)
         now = Date(timeIntervalSince1970: 1_161)
-        #expect(s.activeRest(at: now) == nil)
-        #expect(s.rest == nil)
+        #expect(s.activeRest(at: now)?.duration == 60)
+        #expect(s.rest?.label(at: now) == "+0:01")
         #expect(s.restCompletions == 1)
-        #expect(s.activeRest(at: now) == nil)
+        #expect(s.activeRest(at: now.addingTimeInterval(30)) != nil)
         #expect(s.restCompletions == 1)
         s.logNextSet(entryId: s.workout.entries[0].id, weightKg: 61.2, reps: 8)
         s.skipRest()

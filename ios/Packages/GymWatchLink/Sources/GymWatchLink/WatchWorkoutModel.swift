@@ -179,10 +179,9 @@ public final class WatchWorkoutModel {
 
     // MARK: Clocks
 
-    /// The phone's rest, while it hasn't run out.
+    /// The phone's rest, also once it has run out: it keeps counting as overtime until the next set or Skip.
     public var runningRest: WatchRest? {
-        guard let rest = workout?.rest, rest.endsAt > now() else { return nil }
-        return rest
+        workout?.rest
     }
 
     public func restRemaining(at date: Date) -> TimeInterval? {

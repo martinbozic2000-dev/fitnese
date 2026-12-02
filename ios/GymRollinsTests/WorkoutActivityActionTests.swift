@@ -173,9 +173,10 @@ import Testing
         let spy = Spy(), clock = Clock()
         let s = make(spy, clock)
         _ = s.perform(logNext(s), exercise: lookup)
+        let rest = s.rest
         clock.now = clock.now.addingTimeInterval(200)
         #expect(!s.perform(.extendRest(workoutId: s.workout.id, entryId: nil, seconds: 30), exercise: lookup))
-        #expect(s.rest == nil)
+        #expect(s.rest == rest, "the rest keeps running as overtime, unchanged")
         #expect(spy.scheduled.count == 1)
     }
 

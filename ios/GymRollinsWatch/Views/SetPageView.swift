@@ -200,9 +200,19 @@ struct RestBanner: View {
             HStack {
                 Text("Odmor").font(.footnote).foregroundStyle(.secondary)
                 Spacer()
-                Text(timerInterval: Date()...max(Date(), rest.endsAt), countsDown: true)
-                    .font(.system(.title2, design: .rounded).monospacedDigit().weight(.bold))
-                    .foregroundStyle(WatchTheme.accent)
+                // Counts down, then on past the end ("+0:20") until the next set or Skip.
+                TimelineView(.explicit([rest.endsAt])) { context in
+                    if context.date < rest.endsAt {
+                        Text(timerInterval: Date()...max(Date(), rest.endsAt), countsDown: true)
+                    } else {
+                        HStack(spacing: 0) {
+                            Text("+")
+                            Text(timerInterval: rest.endsAt...Date.distantFuture, countsDown: false)
+                        }
+                    }
+                }
+                .font(.system(.title2, design: .rounded).monospacedDigit().weight(.bold))
+                .foregroundStyle(WatchTheme.accent)
             }
             HStack {
                 Button("+30 s") { app.workout.addRest() }

@@ -30,7 +30,9 @@ struct RestBar: View {
                     }
                 }
                 .foregroundStyle(Theme.textSecondary)
+                // Past its end the rest counts on ("+0:20") in the accent, until the next set or Skip.
                 Text(rest.label(at: now)).font(Theme.number(24))
+                    .foregroundStyle(rest.isFinished(at: now) ? Theme.accent : Theme.textPrimary)
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)

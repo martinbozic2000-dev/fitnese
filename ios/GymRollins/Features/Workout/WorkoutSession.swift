@@ -17,6 +17,8 @@ final class WorkoutSession: Identifiable {
     }
     /// Counts rests that ran out on their own (drives the rest-over haptic).
     private(set) var restCompletions = 0
+    /// The rest whose end was already counted in `restCompletions` (it keeps running as overtime after that).
+    private var countedRest: RestTimer?
     private(set) var lastError: String?
     /// The workout's default rest between working sets: today's rest if the day had one, else Settings'. Each
     /// exercise rests its own time or its suggestion from it (`workingRestSeconds(entryId:)`).
@@ -120,7 +122,11 @@ final class WorkoutSession: Identifiable {
     /// After a set was logged: the rest before the next set (`RestBefore`). A warm-up or drop set comes next with no
     /// rest, so the rest still running (the one before the set just logged) ends. The exercise's last set starts none.
     private func restBeforeNextSet(entryId: UUID, at date: Date) {
-        guard !isEntryComplete(entryId), let entry = entry(entryId) else { return }
+        // The exercise is done: no rest before a next set, and the one still running (now overtime) ends.
+        guard !isEntryComplete(entryId), let entry = entry(entryId) else {
+            if rest != nil { skipRest() }
+            return
+        }
         switch entry.restBeforeNextSet {
         case .noRest: if rest != nil { skipRest() }
         case .afterWarmup: startRest(entryId: entryId, warmup: true, at: date)
@@ -155,25 +161,23 @@ final class WorkoutSession: Identifiable {
         advanceIfComplete(entryId)
     }
 
-    /// The running rest at `date`, or nil. A rest that has run out is cleared here, centrally, so
-    /// every screen (including one opened after it expired elsewhere) sees it as over.
+    /// The rest at `date`, or nil. A rest doesn't end when its time is up: it keeps running as overtime ("+0:20")
+    /// until the next set is logged or it's skipped. Its end is counted once (`restCompletions`, the haptic).
     func activeRest(at date: Date) -> RestTimer? {
         guard let rest else { return nil }
-        guard rest.isFinished(at: date) else { return rest }
-        self.rest = nil
-        restCompletions += 1
-        return nil
-    }
-
-    /// The running rest at `date`, or nil, without clearing one that ran out: what views read while they draw (a
-    /// view must never change observed state mid-update; iOS 27 aborts on it). `expireFinishedRest` clears it.
-    func runningRest(at date: Date) -> RestTimer? {
-        guard let rest, !rest.isFinished(at: date) else { return nil }
+        if rest.isFinished(at: date), countedRest != rest {
+            countedRest = rest
+            restCompletions += 1
+        }
         return rest
     }
 
-    /// Clears a rest that has run out (and counts the completion for the haptic). Called from a timer, never while a
-    /// view draws.
+    /// The rest at `date` (overtime included), without counting its end: what views read while they draw (a view
+    /// must never change observed state mid-update; iOS 27 aborts on it). `expireFinishedRest` counts it.
+    func runningRest(at date: Date) -> RestTimer? { rest }
+
+    /// Counts the end of a rest that has run out (for the haptic), once; the rest keeps running as overtime. Called
+    /// from a timer, never while a view draws.
     func expireFinishedRest(at date: Date) {
         guard let rest, rest.isFinished(at: date) else { return }
         _ = activeRest(at: date)

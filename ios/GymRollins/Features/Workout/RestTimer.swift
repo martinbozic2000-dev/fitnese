@@ -14,7 +14,13 @@ struct RestTimer: Codable, Equatable, Sendable {
     func adjusted(by seconds: TimeInterval) -> RestTimer {
         RestTimer(startedAt: startedAt, duration: max(0, duration + seconds))
     }
-    func label(at now: Date) -> String { DurationFormatter.clock(remaining(at: now).rounded(.up)) }
+    /// How long the rest has run past its end (0 while it hasn't): the rest keeps counting until the next set.
+    func overtime(at now: Date) -> TimeInterval { max(0, now.timeIntervalSince(endsAt)) }
+    /// "1:45" while it counts down, "+0:20" once it runs past its end.
+    func label(at now: Date) -> String {
+        isFinished(at: now) ? "+" + DurationFormatter.clock(overtime(at: now).rounded(.down))
+            : DurationFormatter.clock(remaining(at: now).rounded(.up))
+    }
 }
 
 @MainActor

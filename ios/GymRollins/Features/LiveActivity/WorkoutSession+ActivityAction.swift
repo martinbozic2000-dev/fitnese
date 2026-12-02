@@ -27,7 +27,8 @@ extension WorkoutSession {
             select(target.id)
             return true
         case .extendRest(_, let entryId, let seconds):
-            guard activeRest(at: currentDate) != nil else { return false }
+            // +30 s only while it counts down; in overtime the next set is due.
+            guard let rest = activeRest(at: currentDate), !rest.isFinished(at: currentDate) else { return false }
             keepShowing(entryId)
             adjustRest(by: seconds)
             return true
