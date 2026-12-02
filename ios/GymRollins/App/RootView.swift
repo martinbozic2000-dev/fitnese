@@ -33,10 +33,10 @@ struct RootView: View {
 
     private var mainTabs: some View {
         TabView(selection: $tab) {
-            Tab("Today", systemImage: "dumbbell", value: .today) { TodayView() }
-            Tab("Body", systemImage: "figure.stand", value: .body) { BodyView() }
-            Tab("Library", systemImage: "books.vertical", value: .library) { LibraryView() }
-            Tab("Log", systemImage: "calendar", value: .log) { LogView() }
+            Tab("Trening", systemImage: "dumbbell", value: .today) { TodayView() }
+            Tab("Telo", systemImage: "figure.stand", value: .body) { BodyView() }
+            Tab("Vaje", systemImage: "books.vertical", value: .library) { LibraryView() }
+            Tab("Dnevnik", systemImage: "calendar", value: .log) { LogView() }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(Theme.accent)

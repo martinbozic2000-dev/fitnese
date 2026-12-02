@@ -59,7 +59,7 @@ final class SetEffortUITests: XCTestCase {
     /// Editable later: Log → workout → Edit shows the same chips per working set; Save stores the rating.
     func testRateASetWhenEditingAPastWorkout() {
         let app = XCUIApplication.launchReady(["-seedHistory"]) { $0.buttons["today.start"] }
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         cards.firstMatch.tap()

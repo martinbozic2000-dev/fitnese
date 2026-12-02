@@ -266,7 +266,7 @@ final class WorkoutDetailUITests: XCTestCase {
     /// Log › Settings › Apple Health, turned on there (it asks for every type and reads them), as in
     /// HealthActivityUITests.
     private func enableHealth(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tapCenter()
         let row = app.buttons["settings.health"]
         let tabBar = app.tabBars.firstMatch
@@ -285,8 +285,8 @@ final class WorkoutDetailUITests: XCTestCase {
 
     /// The Log's `index`th GymRollins workout (0: Sat 19 Sep, 1: Sat 12 Sep), opened.
     private func openWorkout(_ app: XCUIApplication, _ index: Int) {
-        app.tabBars.buttons["Log"].tap()
-        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Log"].tap() }
+        app.tabBars.buttons["Dnevnik"].tap()
+        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Dnevnik"].tap() }
         let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10))
         let card = cards.element(boundBy: index)

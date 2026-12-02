@@ -112,7 +112,7 @@ final class ProposalUITests: XCTestCase {
     func testAutoApplyOnRelaunchAppliesTheProposal() {
         // 1. No proposal yet: turn on "Apply changes without asking" (saved on disk).
         launch(["-diskStore", "-resetStore"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let claude = app.buttons["settings.claude"]
         XCTAssertTrue(claude.waitForExistence(timeout: 5))
@@ -131,7 +131,7 @@ final class ProposalUITests: XCTestCase {
         XCTAssertFalse(app.buttons["today.proposal"].exists)
 
         // Claude's screen offers to undo it.
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         app.buttons["settings.claude"].tap()
         XCTAssertTrue(app.staticTexts["claude.status"].waitForExistence(timeout: 5))
@@ -142,7 +142,7 @@ final class ProposalUITests: XCTestCase {
 
     func testClaudeScreenShowsConnectorPendingAndDisconnect() {
         launch(["-seedProposal"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         app.buttons["settings.claude"].tap()
         XCTAssertTrue(app.staticTexts["claude.status"].waitForExistence(timeout: 5))

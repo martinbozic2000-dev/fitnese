@@ -132,7 +132,7 @@ final class FlowCoverageUITests: XCTestCase {
 
     func testStep4_2WorkoutDetailSharesTheWorkout() {
         let app = XCUIApplication.launchReady(["-seedHistory"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         cards.firstMatch.tap()
@@ -159,7 +159,7 @@ final class FlowCoverageUITests: XCTestCase {
     func testStep5_2CustomExerciseIsUsableInRoutineAndWorkout() {
         let name = "Zeta Band Press"
         let app = XCUIApplication.launchReady()
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         app.buttons["library.add"].tap()
         let nameField = app.textFields["custom.name"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
@@ -169,7 +169,7 @@ final class FlowCoverageUITests: XCTestCase {
         XCTAssertTrue(nameField.waitForNonExistence(timeout: 5))
 
         // Add it to today's routine.
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         app.buttons["today.myPlan"].tap()
         app.buttons["plan.savedWorkouts"].tap()
         let routine = app.buttons["plan.routine.Push + Arms"]
@@ -222,7 +222,7 @@ final class FlowCoverageUITests: XCTestCase {
 
     func testStep4_3ExerciseHistoryShowsTheE1RMTrend() {
         let app = XCUIApplication.launchReady(["-seedHistory"])
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Strength")
         let lift = app.buttons["body.lift.0025"]
         XCTAssertTrue(lift.waitForExistence(timeout: 5))
@@ -239,7 +239,7 @@ final class FlowCoverageUITests: XCTestCase {
     /// Five weekly weigh-ins (76.0 → 76.8 kg) give a chart, goal progress and a weekly trend line.
     func testStep4_4BodyShowsGoalProgressAndTrend() {
         let app = XCUIApplication.launchReady(["-seedBodyweight"])
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
         let trend = app.staticTexts["body.trend"]
         XCTAssertTrue(trend.waitForExistence(timeout: 5))

@@ -10,7 +10,7 @@ final class ShellUITests: XCTestCase {
         for name in ["Today", "Body", "Library", "Log"] {
             XCTAssertTrue(app.tabBars.buttons[name].waitForExistence(timeout: 5), "missing tab \(name)")
         }
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         XCTAssertTrue(app.staticTexts["library.title"].waitForExistence(timeout: 5))
     }
 

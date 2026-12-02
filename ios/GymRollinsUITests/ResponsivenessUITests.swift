@@ -29,7 +29,7 @@ final class ResponsivenessUITests: XCTestCase {
 
     func testLibraryRowsOpenAndBadgesShow() {
         let app = XCUIApplication.launchReady(Self.largeHistory)
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.row.'"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
         let screenshot = XCTAttachment(screenshot: app.screenshot())

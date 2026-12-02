@@ -12,7 +12,7 @@ final class LogUITests: XCTestCase {
 
     func testLogShowsSeededWorkoutsWithDuration() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(cards.count, 2)
@@ -22,7 +22,7 @@ final class LogUITests: XCTestCase {
 
     func testDeleteWorkout() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         let before = cards.count
@@ -41,7 +41,7 @@ final class LogUITests: XCTestCase {
 
     func testEditWorkoutSet() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         cards.firstMatch.tap()
@@ -68,7 +68,7 @@ final class LogUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-seedPlank", "-fixedNow", "2026-09-26T09:00:00Z"]
         app.launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         cards.firstMatch.tap() // the plank workout is seeded most recent
@@ -95,7 +95,7 @@ final class LogUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-seedLargeHistory", "-fixedNow", "2026-09-26T09:00:00Z"]
         app.launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
 
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))

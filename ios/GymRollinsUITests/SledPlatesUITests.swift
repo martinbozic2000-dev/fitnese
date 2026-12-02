@@ -11,7 +11,7 @@ final class SledPlatesUITests: XCTestCase {
         app.launchArguments = ["-uiTesting", "-skipOnboarding", "-emptyStore", "-fixedNow", "2026-09-26T09:00:00Z"]
         app.launch()
 
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(app.buttons["log.empty.startWorkout"].waitForExistence(timeout: 5))
         app.buttons["log.empty.startWorkout"].tap()
         XCTAssertTrue(app.buttons["workout.addExercise"].waitForExistence(timeout: 5))

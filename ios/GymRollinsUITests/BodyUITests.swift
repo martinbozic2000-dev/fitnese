@@ -19,7 +19,7 @@ final class BodyUITests: XCTestCase {
     func testBodyOpensOnMusclesAndRemembersTheSectionPicked() {
         // A launch without -diskStore forgets the section an earlier test picked, so this one opens on Muscles.
         var app = XCUIApplication.launchReady([])
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
 
         let section = app.segmentedControls["body.section"]
         XCTAssertTrue(section.waitForExistence(timeout: 5))
@@ -33,8 +33,8 @@ final class BodyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["body.addWeighIn"].waitForExistence(timeout: 5))
         XCTAssertFalse(recovery.exists)
 
-        app.tabBars.buttons["Today"].tap()
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Trening"].tap()
+        app.tabBars.buttons["Telo"].tap()
         let weight = app.segmentedControls["body.section"].buttons["Weight"]
         XCTAssertTrue(weight.waitForExistence(timeout: 5))
         XCTAssertTrue(weight.isSelected)
@@ -43,7 +43,7 @@ final class BodyUITests: XCTestCase {
         // A -diskStore relaunch keeps preferences, as a real one does (-resetStore only empties the store).
         app.terminate()
         app = XCUIApplication.launchReady(["-diskStore", "-resetStore"])
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         let kept = app.segmentedControls["body.section"].buttons["Weight"]
         XCTAssertTrue(kept.waitForExistence(timeout: 5))
         XCTAssertTrue(kept.isSelected, "the section picked is kept across launches")
@@ -52,7 +52,7 @@ final class BodyUITests: XCTestCase {
 
     func testEmptyStateThenAddWeighIn() {
         let app = XCUIApplication.launchReady([])
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
 
         XCTAssertTrue(app.staticTexts["body.empty"].waitForExistence(timeout: 5))
@@ -76,7 +76,7 @@ final class BodyUITests: XCTestCase {
     /// empty-state text now that there IS a weigh-in.
     func testAddWeighInShowsTrendPendingWithoutEnoughDataForTrend() {
         let app = XCUIApplication.launchReady([], fixedNow: "2027-01-15T09:00:00Z")
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
 
         XCTAssertTrue(app.staticTexts["body.empty"].waitForExistence(timeout: 5))
@@ -98,7 +98,7 @@ final class BodyUITests: XCTestCase {
     /// view) returns to Body.
     func testStrengthRowPushesExerciseHistoryWithinBodyStack() {
         let app = XCUIApplication.launchReady(["-seedHistory"])
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Strength")
 
         let liftRow = app.buttons["body.lift.0025"]
@@ -116,7 +116,7 @@ final class BodyUITests: XCTestCase {
 
     func testInvalidWeighInRejected() {
         let app = XCUIApplication.launchReady([])
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
 
         XCTAssertTrue(app.buttons["body.addWeighIn"].waitForExistence(timeout: 5))

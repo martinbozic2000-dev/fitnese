@@ -114,7 +114,7 @@ final class ReadmeScreenshotsUITests: XCTestCase {
     /// scrolled to its end: the card can't be lifted any higher.
     func test04Body() throws {
         let app = launch(Self.fullHistory)
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Muscles")
         let list = app.collectionViews.firstMatch
         scroll(list, to: element(app, "body.weeklySets.chest"))
@@ -135,7 +135,7 @@ final class ReadmeScreenshotsUITests: XCTestCase {
 
     func test04cBodyWeight() throws {
         let app = launch(Self.fullHistory)
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
         XCTAssertTrue(element(app, "body.chart").waitForExistence(timeout: 5))
         settle()
@@ -144,7 +144,7 @@ final class ReadmeScreenshotsUITests: XCTestCase {
 
     func test05Log() throws {
         let app = launch(Self.fullHistory)
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(element(app, "log.streak").waitForExistence(timeout: 5))
         settle()
         try capture("05-log")
@@ -153,7 +153,7 @@ final class ReadmeScreenshotsUITests: XCTestCase {
     func test06ClaudeConnect() throws {
         // A placeholder Worker address, so the connector URL shown is not the local test server's.
         let app = launch([], environment: ["API_URL": "https://gymrollins.your-subdomain.workers.dev"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let claude = app.buttons["settings.claude"]
         XCTAssertTrue(claude.waitForExistence(timeout: 5))

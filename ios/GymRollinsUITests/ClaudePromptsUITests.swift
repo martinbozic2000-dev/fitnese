@@ -9,7 +9,7 @@ final class ClaudePromptsUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func openClaude() {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.claude"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))

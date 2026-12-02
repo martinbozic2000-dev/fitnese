@@ -13,7 +13,7 @@ final class AgentsUITests: XCTestCase {
 
     private func openAgents(_ extra: [String]) {
         app = XCUIApplication.launchReady(extra)
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.claude"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -162,7 +162,7 @@ final class AgentsUITests: XCTestCase {
     /// The workout Muse added says so, and still does after the owner edits it (the edit is saved and read back).
     func testAWorkoutAnAgentAddedSaysWhoAndKeepsItThroughAnEdit() {
         app = XCUIApplication.launchReady(["-seedAgentWorkout"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let card = app.descendants(matching: .any)["log.workout.AD0ED000-0000-4000-8000-000000000001"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.tap()
@@ -193,7 +193,7 @@ final class AgentsUITests: XCTestCase {
 
     func testTheOwnersWorkoutsSayNothing() {
         app = XCUIApplication.launchReady(["-seedHistory"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         cards.firstMatch.tap()

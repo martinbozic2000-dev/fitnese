@@ -33,7 +33,7 @@ final class SyncUITests: XCTestCase {
         backToLog(app)
 
         // 2. Log all bench sets from Today's routine and finish.
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 5))
         app.startWorkout()
         XCTAssertTrue(app.buttons["workout.entry.0025"].waitForExistence(timeout: 5))
@@ -50,7 +50,7 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 5))
 
         // Remember the logged sets as the detail screen shows them.
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let localSets = openOnlyWorkoutAndReadSets(app)
         XCTAssertFalse(localSets.isEmpty)
         app.buttons["detail.back"].tap()
@@ -63,7 +63,7 @@ final class SyncUITests: XCTestCase {
         // 4. Relaunch as a fresh install and sign in again.
         app.terminate()
         app = launch(freshInstall: true)
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(app.staticTexts["log.empty.title"].waitForExistence(timeout: 5))
         openAccount(app)
         submitCredentials(app, email: email, button: "account.signIn")
@@ -86,7 +86,7 @@ final class SyncUITests: XCTestCase {
         // Offline: the weigh-in is saved locally and the banner says so.
         app = launch(freshInstall: false, extraEnvironment: ["GYM_SIMULATE_OFFLINE": "1"])
         addWeighIn(app, "81.4")
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let banner = app.descendants(matching: .any)["sync.banner"]
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
         XCTAssertTrue(banner.label.contains("Offline"), banner.label)
@@ -106,7 +106,7 @@ final class SyncUITests: XCTestCase {
         openAccount(app)
         submitCredentials(app, email: email, button: "account.signIn")
         waitForLabel(app.staticTexts["account.status"], "Up to date")
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
         let entry = app.descendants(matching: .any)["body.entry.0"]
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
@@ -122,7 +122,7 @@ final class SyncUITests: XCTestCase {
         waitForLabel(app.staticTexts["account.status"], "Up to date")
         backToLog(app)
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 5))
         app.startWorkout()
         XCTAssertTrue(app.buttons["workout.close"].waitForExistence(timeout: 5))
@@ -140,12 +140,12 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(app.textFields["account.email"].waitForExistence(timeout: 10))
         backToLog(app)
         XCTAssertTrue(app.staticTexts["log.empty.title"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertTrue(app.buttons["today.resume"].waitForNonExistence(timeout: 5))
         app.terminate()
 
         app = launch(freshInstall: false)
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertFalse(app.buttons["today.resume"].waitForExistence(timeout: 3))
     }
 
@@ -161,7 +161,7 @@ final class SyncUITests: XCTestCase {
         app.terminate()
 
         app = launch(freshInstall: false, forgetSession: true)
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 5)) // A's routines are still here
         openAccount(app)
         submitCredentials(app, email: second, button: "account.signUp", expecting: app.staticTexts["account.switch.message"])
@@ -172,7 +172,7 @@ final class SyncUITests: XCTestCase {
         waitForLabel(app.staticTexts["account.status"], "Up to date")
         backToLog(app)
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertTrue(app.buttons["today.start"].waitForNonExistence(timeout: 5)) // A's routines are gone
         app.terminate()
 
@@ -182,7 +182,7 @@ final class SyncUITests: XCTestCase {
         submitCredentials(app, email: second, button: "account.signIn")
         waitForLabel(app.staticTexts["account.status"], "Up to date")
         backToLog(app)
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertFalse(app.buttons["today.start"].waitForExistence(timeout: 3))
     }
 
@@ -198,7 +198,7 @@ final class SyncUITests: XCTestCase {
         app.launchArguments = ["-uiTesting", "-uiTestingBackend", "local", "-diskStore", "-noSeed", "-forgetSession"]
         app.launchEnvironment = backend
         app.launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20), "the copied store isn't in the app")
         openAccount(app)
@@ -229,7 +229,7 @@ final class SyncUITests: XCTestCase {
     private var launchedOnce = false
 
     private func openAccount(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(app.buttons["log.settings"].waitForExistence(timeout: 5))
         app.buttons["log.settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
@@ -275,7 +275,7 @@ final class SyncUITests: XCTestCase {
     }
 
     private func addWeighIn(_ app: XCUIApplication, _ value: String) {
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
         XCTAssertTrue(app.buttons["body.addWeighIn"].waitForExistence(timeout: 5))
         app.buttons["body.addWeighIn"].tap()

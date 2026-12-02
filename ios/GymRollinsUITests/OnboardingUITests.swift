@@ -73,7 +73,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["today.workout"].waitForExistence(timeout: 5))
 
         // Log shows the 3 imported workouts.
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(cards.count, 3)
@@ -95,7 +95,7 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["today.workout"].waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertFalse(cards.firstMatch.waitForExistence(timeout: 3))
     }

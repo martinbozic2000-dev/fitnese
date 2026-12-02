@@ -11,7 +11,7 @@ final class ImportUITests: XCTestCase {
     }
 
     private func openImportFromSettings(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.importCSV"]
         var swipes = 0
@@ -41,7 +41,7 @@ final class ImportUITests: XCTestCase {
     }
 
     private func assertLogShows(_ app: XCUIApplication, workouts count: Int, named name: String) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let back = app.navigationBars.buttons.firstMatch
         if !app.buttons["log.settings"].waitForExistence(timeout: 2), back.exists { back.tap() }
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))

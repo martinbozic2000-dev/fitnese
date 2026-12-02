@@ -34,7 +34,7 @@ final class ConflictUITests: XCTestCase {
 
     func testKeepOtherReplacesTheLocalWorkout() {
         let app = launchWithConflict()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         openReview(app)
         app.buttons["conflict.keepRemote"].tap()
         XCTAssertTrue(app.buttons["sync.banner"].waitForNonExistence(timeout: 5))

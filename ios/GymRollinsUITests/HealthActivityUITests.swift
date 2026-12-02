@@ -19,7 +19,7 @@ final class HealthActivityUITests: XCTestCase {
 
     /// Log › Settings › Apple Health, scrolled clear of the floating tab bar (as in AppleHealthUITests).
     private func openHealthSettings(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tapCenter()
         let row = app.buttons["settings.health"]
         let tabBar = app.tabBars.firstMatch
@@ -62,8 +62,8 @@ final class HealthActivityUITests: XCTestCase {
 
     /// The Log tab's root (it may still show Settings).
     private func openLog(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
-        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Log"].tap() }
+        app.tabBars.buttons["Dnevnik"].tap()
+        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Dnevnik"].tap() }
         XCTAssertTrue(app.buttons["log.settings"].waitForExistence(timeout: 5))
     }
 
@@ -128,7 +128,7 @@ final class HealthActivityUITests: XCTestCase {
     func testTodayShowsTodaysStepsAndTheLastSevenDays() {
         let app = XCUIApplication.launchReady(["-fakeHealth"])
         enableHealth(app)
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         let row = app.buttons["today.activity"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         scrollTo(row, in: app)
@@ -162,8 +162,8 @@ final class HealthActivityUITests: XCTestCase {
         scrollTo(notNow, in: app)
         notNow.tap()
         XCTAssertFalse(app.buttons["today.activityCard.allow"].waitForExistence(timeout: 2))
-        app.tabBars.buttons["Log"].tap()
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertFalse(app.buttons["today.activityCard.allow"].waitForExistence(timeout: 2))
     }
 
@@ -171,7 +171,7 @@ final class HealthActivityUITests: XCTestCase {
         let app = XCUIApplication.launchReady(["-fakeHealth"])
         enableHealth(app)
         flip(app.switches["health.read.days"], in: app)
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertFalse(app.buttons["today.activity"].waitForExistence(timeout: 3))
     }
 

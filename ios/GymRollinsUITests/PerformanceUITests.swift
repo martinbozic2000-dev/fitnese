@@ -31,7 +31,7 @@ final class PerformanceUITests: XCTestCase {
     /// Library's 1,300+ exercise list, flung up and back.
     func testLibraryScroll() {
         let app = XCUIApplication.launchReady(Self.largeHistory)
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 10))
         measureScroll(list)
@@ -40,7 +40,7 @@ final class PerformanceUITests: XCTestCase {
     /// Log with 150 workouts (paginated 50 at a time), flung up and back.
     func testLogScroll() {
         let app = XCUIApplication.launchReady(Self.largeHistory)
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let card = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))

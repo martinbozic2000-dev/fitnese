@@ -64,7 +64,7 @@ final class InsightsUITests: XCTestCase {
 
     func testBodyTabShowsRecoveryAndWeeklySets() {
         let app = launch()
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Muscles")
         let list = app.collectionViews.firstMatch
         let recovery = element(app, "body.recovery")
@@ -93,12 +93,12 @@ final class InsightsUITests: XCTestCase {
 
         app.launchArguments = ["-uiTesting", "-fixedNow", XCUIApplication.fixedNow, "-diskStore"]
         app.launchReady()
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Muscles")
         let chest = element(app, "body.weeklySets.chest")
         scroll(app.collectionViews.firstMatch, to: chest)
         XCTAssertTrue(chest.label.contains("of 12 to 20 sets this week"), chest.label)
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         openTargets(app)
         XCTAssertEqual(element(app, "targets.value.chest").label, "12\u{2013}20 sets")
     }
@@ -114,7 +114,7 @@ final class InsightsUITests: XCTestCase {
     /// The streak lives on Log; Today's chip went with the contacts-style header (owner, 2026-11-18).
     func testStreakCardOnLog() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let card = element(app, "log.streak")
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertTrue(card.label.hasPrefix("Weekly streak: 5 weeks. 3 of 4 workouts this week."), card.label)

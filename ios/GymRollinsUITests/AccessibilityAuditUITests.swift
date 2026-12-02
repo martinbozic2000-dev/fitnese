@@ -212,7 +212,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testLimitsSettingsAudit() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.limits"]
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }
@@ -310,14 +310,14 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testLogAudit() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(app.buttons["log.settings"].waitForExistence(timeout: 5))
         audit(app, "Log")
     }
 
     func testBodyAudit() {
         let app = launch(["-seedHistory", "-seedBodyweight"])
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
         XCTAssertTrue(app.buttons["body.addWeighIn"].waitForExistence(timeout: 5))
         audit(app, "Body")
@@ -325,14 +325,14 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testLibraryAudit() {
         let app = launch()
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         XCTAssertTrue(app.buttons["library.searchButton"].waitForExistence(timeout: 5))
         audit(app, "Library")
     }
 
     func testSettingsAudit() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
         audit(app, "Settings")
@@ -340,7 +340,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testClaudeConnectionAudit() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.claude"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -354,7 +354,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testUseWithClaudeAudit() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.claude"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -368,7 +368,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// Plan 32: the agent rows, Disconnect's confirmation, and Add workouts.
     func testAgentsAudit() {
         let app = launch(["-seedHistory", "-fakeAgents", "-seedProposal"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.claude"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -397,7 +397,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// outside-workout cards and the ride's detail). Their first audit: every metric colour is meant to pass 4.5:1.
     func testHealthActivityAudit() {
         let app = launch(["-fakeHealth"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tapCenter()
         let health = app.buttons["settings.health"]
         let tabBar = app.tabBars.firstMatch
@@ -411,7 +411,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         if inner.exists { inner.tap() } else { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() }
         XCTAssertTrue(app.descendants(matching: .any)["health.status"].waitForExistence(timeout: 10))
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         let row = app.buttons["today.activity"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         for _ in 0..<8 where !row.isHittable { app.swipeUp() }
@@ -424,8 +424,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         audit(app, "Last 7 days")
         done.tap()
 
-        app.tabBars.buttons["Log"].tap()
-        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Log"].tap() }
+        app.tabBars.buttons["Dnevnik"].tap()
+        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Dnevnik"].tap() }
         let ride = app.buttons["log.outside.00000000-0000-4000-8000-00000000A003"]
         for _ in 0..<8 where !ride.isHittable { app.swipeUp() }
         waitUntilSettled(ride)
@@ -441,7 +441,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// than `detail.addedBy` predates this plan (Step 2 says what to do).
     func testWorkoutAddedByAnAgentAudit() {
         let app = launch(["-seedAgentWorkout"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let card = app.descendants(matching: .any)["log.workout.AD0ED000-0000-4000-8000-000000000001"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.tap()
@@ -512,7 +512,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     /// Log › Settings › Apple Health, turned on (as `testHealthActivityAudit` does).
     private func turnOnHealth(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tapCenter()
         let health = app.buttons["settings.health"]
         let tabBar = app.tabBars.firstMatch
@@ -529,8 +529,8 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     /// The Log's newest GymRollins workout (`-seedHistory`'s Sat 19 Sep), opened.
     private func openFirstWorkout(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
-        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Log"].tap() }
+        app.tabBars.buttons["Dnevnik"].tap()
+        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Dnevnik"].tap() }
         let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10))
         cards.firstMatch.tap()
@@ -539,7 +539,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testModerationAudit() {
         let app = launch(["-fakeGymCatalog", "-fakeSignedIn", "-fakeGymAdmin"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.moderation"]
         app.scrollToHittable(row) // below the fold since Settings grew (Training, AI agents)
@@ -555,7 +555,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testUnblockEveryoneAudit() {
         let app = launch(["-fakeGymCatalog", "-fakeSignedIn"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.unblockAll"]
         var swipes = 0

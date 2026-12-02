@@ -25,7 +25,7 @@ final class EmptyStatesUITests: XCTestCase {
     }
 
     func testLogEmptyStateOffersStartWorkoutAndImport() {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(app.staticTexts["log.empty.title"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["log.empty.title"].label, "No workouts yet")
         app.buttons["log.empty.startWorkout"].tap()
@@ -35,7 +35,7 @@ final class EmptyStatesUITests: XCTestCase {
     /// Closing an in-progress first workout leaves Log empty (active workouts aren't listed); the
     /// empty state must resume that workout, never start a new one over it (which lost its sets).
     func testLogEmptyStateResumesInProgressWorkout() {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(app.buttons["log.empty.startWorkout"].waitForExistence(timeout: 5))
         app.buttons["log.empty.startWorkout"].tap()
         XCTAssertTrue(app.buttons["workout.addExercise"].waitForExistence(timeout: 5))
@@ -67,7 +67,7 @@ final class EmptyStatesUITests: XCTestCase {
     }
 
     func testLibraryNoResultsOffersCreateCustomExercise() {
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         let search = app.librarySearch()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()

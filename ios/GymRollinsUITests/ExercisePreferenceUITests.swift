@@ -75,7 +75,7 @@ final class ExercisePreferenceUITests: XCTestCase {
 
     func testDetailMenuMorePutsTheExerciseFirstInThePicker() {
         let app = launch()
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         let search = app.librarySearch()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -90,7 +90,7 @@ final class ExercisePreferenceUITests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         let add = app.buttons["today.addExercise"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
@@ -101,7 +101,7 @@ final class ExercisePreferenceUITests: XCTestCase {
 
     func testNeverIsHiddenFromThePickerButFoundBySearch() {
         let app = launch()
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         let search = app.librarySearch()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -117,7 +117,7 @@ final class ExercisePreferenceUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         app.buttons["today.addExercise"].tap()
         let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'picker.row.'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 5))

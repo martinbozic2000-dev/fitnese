@@ -11,7 +11,7 @@ final class SettingsUITests: XCTestCase {
     }
 
     private func openSettings() {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
     }
 
@@ -42,7 +42,7 @@ final class SettingsUITests: XCTestCase {
     /// "<n> lb (<n> kg)". The exact kg number isn't pinned: a barbell suggestion rounds to the new unit's plate
     /// grid (`ProgressionEngine`/`LoadRounding`), so 160 lb's kg-plate equivalent isn't a bare unit conversion.
     func testSwitchingUnitsToKgChangesTodayDisplay() {
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         let lbRow = app.staticTexts.containing(NSPredicate(format: "label CONTAINS ' lb (' AND label CONTAINS ' kg)'"))
             .firstMatch
         XCTAssertTrue(lbRow.waitForExistence(timeout: 5))
@@ -53,7 +53,7 @@ final class SettingsUITests: XCTestCase {
         units.tap()
         app.buttons["kg plates"].tap()
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         let kgRow = app.staticTexts.containing(NSPredicate(format: "label CONTAINS ' kg (' AND label CONTAINS ' lb)'"))
             .firstMatch
         XCTAssertTrue(kgRow.waitForExistence(timeout: 5))
@@ -69,7 +69,7 @@ final class SettingsUITests: XCTestCase {
         flip(app.switches["settings.plates.45"])
         app.navigationBars.buttons.firstMatch.tap() // back to Settings
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         app.startWorkout()
         XCTAssertTrue(app.staticTexts["workout.clock"].waitForExistence(timeout: 5))
         app.buttons["workout.entry.0025"].tap()

@@ -8,7 +8,7 @@ final class UnblockEveryoneUITests: XCTestCase {
 
     private func openSettings(_ extra: [String]) -> XCUIApplication {
         let app = XCUIApplication.launchReady(["-fakeGymCatalog"] + extra) { $0.tabBars.firstMatch }
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(app.buttons["log.settings"].waitForExistence(timeout: 5))
         app.buttons["log.settings"].tap()
         return app

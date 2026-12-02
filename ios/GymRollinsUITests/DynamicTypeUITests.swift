@@ -320,7 +320,7 @@ final class DynamicTypeUITests: XCTestCase {
 
     func testLimitsSettingsAtAccessibilityXL() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.limits"]
         // Above the floating tab bar: a row under it still counts as hittable, and the tap would land on a tab.
@@ -337,7 +337,7 @@ final class DynamicTypeUITests: XCTestCase {
 
     func testClaudeGymsToggleAtAccessibilityXL() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.claude"]
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }
@@ -355,7 +355,7 @@ final class DynamicTypeUITests: XCTestCase {
 
     func testUseWithClaudeAtAccessibilityXL() {
         let app = launch()
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.claude"]
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }
@@ -371,7 +371,7 @@ final class DynamicTypeUITests: XCTestCase {
     /// Plan 32: an agent's row and Add workouts stay readable and tappable at AX-XL.
     func testAgentsAtAccessibilityXL() {
         let app = launch(extra: ["-seedHistory", "-fakeAgents"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.claude"]
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }
@@ -394,7 +394,7 @@ final class DynamicTypeUITests: XCTestCase {
 
     func testModerationAtAccessibilityXL() {
         let app = launch(extra: ["-fakeGymCatalog", "-fakeSignedIn", "-fakeGymAdmin"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         let row = app.buttons["settings.moderation"]
         for _ in 0..<6 where !row.isHittable { app.swipeUp() } // rows below the fold aren't built until scrolled to

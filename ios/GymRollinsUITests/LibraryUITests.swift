@@ -8,7 +8,7 @@ final class LibraryUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-fixedNow", "2026-09-26T09:00:00Z"]
         app.launch()
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
     }
 
     /// The header like a contacts app (owner, 2026-11-19): the pill counts the exercises shown, following the

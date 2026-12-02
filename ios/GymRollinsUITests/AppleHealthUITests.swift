@@ -6,7 +6,7 @@ final class AppleHealthUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func openHealthSettings(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tapCenter()
         let row = app.buttons["settings.health"]
         // The floating tab bar overlaps the bottom of the list, so "hittable" isn't enough on tall screens:
@@ -39,7 +39,7 @@ final class AppleHealthUITests: XCTestCase {
         enableHealth(app)
         XCTAssertTrue(app.descendants(matching: .any)["health.permission.workouts"].label.contains("Allowed"))
 
-        app.tabBars.buttons["Body"].tap()
+        app.tabBars.buttons["Telo"].tap()
         app.openBodySection("Weight")
         let newest = app.descendants(matching: .any)["body.entry.0"]
         XCTAssertTrue(newest.waitForExistence(timeout: 5))
@@ -52,7 +52,7 @@ final class AppleHealthUITests: XCTestCase {
         let app = XCUIApplication.launchReady(["-fakeHealth", "-seedHistory", "-workoutStartedMinutesAgo", "45"])
         enableHealth(app)
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         app.startWorkout()
         app.openExercise("0025")
         app.buttons["logging.logAll"].tapCenter()
@@ -80,8 +80,8 @@ final class AppleHealthUITests: XCTestCase {
         app.buttons["summary.done"].tapCenter()
         XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 5))
         // Log still shows Settings → Apple Health from earlier: tapping the selected tab again pops to its root.
-        app.tabBars.buttons["Log"].tap()
-        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Log"].tap() }
+        app.tabBars.buttons["Dnevnik"].tap()
+        if !app.buttons["log.settings"].waitForExistence(timeout: 2) { app.tabBars.buttons["Dnevnik"].tap() }
         let week = app.staticTexts["log.week.kcal"]
         XCTAssertTrue(week.waitForExistence(timeout: 5))
         XCTAssertTrue(week.label.contains("kcal this week (estimated)"), week.label)
@@ -89,7 +89,7 @@ final class AppleHealthUITests: XCTestCase {
 
     func testCaloriesShowWithoutHealthAndHealthLineStaysHidden() {
         let app = XCUIApplication.launchReady(["-seedHistory"])
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'log.workout.'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.tap()

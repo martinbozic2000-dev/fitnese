@@ -16,7 +16,7 @@ final class ModerationUITests: XCTestCase {
     }
 
     private func openSettings(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         XCTAssertTrue(app.buttons["log.settings"].waitForExistence(timeout: 5))
         app.buttons["log.settings"].tap()
     }

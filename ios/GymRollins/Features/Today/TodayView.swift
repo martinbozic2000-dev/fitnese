@@ -50,6 +50,12 @@ struct TodayView: View {
     @State private var savingShared: [Int] = []
     /// The last 7 days of activity (plan 39), read with each reload and whenever the data changes.
     @State private var activityDays: [ActivityDay] = []
+    /// The home screen (Motra): muscle recovery, recent workout starts (week, streak) and the saved workouts.
+    @State private var homeSnapshot = InsightsSnapshot.empty
+    @State private var homeStarts: [Date] = []
+    @State private var homeRoutines: [Routine] = []
+    @State private var openRoutine: Routine?
+    @State private var showSaved = false
 
     /// Onboarding's "Build me a 4-day upper/lower plan…" prompt: the copyable text offered before "Ask Claude to
     /// build one" pushes the connection screen.
@@ -76,11 +82,13 @@ struct TodayView: View {
                 .padding(.bottom, 170)
             }
             .gesture(DaySwipeGesture { show($0 > 0 ? day.next : day.previous) })
-            .fixedHeader { header }
+            .fixedHeader { if day.isToday { homeHeader } else { header } }
             .background(Theme.background)
             .refreshable { await env.sync.syncNow() }
             .safeAreaInset(edge: .bottom) { bottomBar }
             .navigationDestination(isPresented: $showPlan) { PlanView() }
+            .navigationDestination(isPresented: $showSaved) { SavedWorkoutsView() }
+            .navigationDestination(item: $openRoutine) { RoutineDetailView(routine: $0) }
             .navigationDestination(isPresented: $showSettings) { SettingsView() }
             .navigationDestination(isPresented: $showClaudeConnection) { ClaudeConnectionView() }
             .navigationDestination(item: $reviewing) { ProposalReviewView(proposalId: $0) }
@@ -129,6 +137,7 @@ struct TodayView: View {
             }
             // A finished workout changes the history the suggestions come from.
             .onChange(of: env.dataRevision) { _, _ in
+                reloadHome()
                 history.invalidate()
                 editor.invalidateSuggestions()
                 refreshModel()
@@ -177,7 +186,16 @@ struct TodayView: View {
     /// The day's content: its plan, rows and the editing controls (today's status lines on today only).
     @ViewBuilder
     private var dayContent: some View {
-        if day.isToday { todayStatus }
+        if day.isToday {
+            homeContent
+        } else {
+            planContent
+        }
+    }
+
+    /// A later day: its plan and rows, as before.
+    @ViewBuilder
+    private var planContent: some View {
         if let loadError { Text(loadError).foregroundStyle(Theme.destructive) }
         if let session = env.session { resumeBanner(session) }
         if day.isToday && !env.hasAnyRoutine && model.rows.isEmpty { emptyPlanState }
@@ -190,6 +208,131 @@ struct TodayView: View {
                 ShareWorkoutButton(identifier: "today.share") { plan.shareSources }
             }
         }
+    }
+
+    // MARK: Home (Motra)
+
+    private var homeHeader: some View {
+        HStack(spacing: 10) {
+            Text("Trening").font(.largeTitle.weight(.bold)).foregroundStyle(Theme.textPrimary)
+            Spacer()
+            Button { showDatePicker = true } label: { Image(systemName: "calendar") }
+                .glassCircle()
+                .accessibilityLabel("Koledar")
+                .accessibilityIdentifier("home.calendar")
+            Button { startEmpty() } label: { Image(systemName: "plus") }
+                .glassCircle()
+                .accessibilityLabel("Prazen trening")
+                .accessibilityIdentifier("home.plus")
+            Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                .glassCircle()
+                .accessibilityLabel("Nastavitve")
+                .accessibilityIdentifier("today.settings")
+        }
+        .padding(.horizontal, Theme.gutter)
+        .padding(.vertical, 8)
+    }
+
+    /// Like Motra's home: the running workout (minimized), muscle recovery, Prazen trening / Začni rutino, the week,
+    /// and the saved workouts with how ready their muscles are.
+    @ViewBuilder
+    private var homeContent: some View {
+        if let loadError { Text(loadError).foregroundStyle(Theme.destructive) }
+        if let session = env.session { resumeBanner(session) }
+        SyncStatusBanner()
+        RecoveryCarousel(recovery: homeSnapshot.recovery, now: env.now())
+            .insightsRefresh { homeSnapshot = env.insights() }
+        HStack(spacing: 10) {
+            Button { startEmpty() } label: {
+                Text("Prazen trening").font(.body.weight(.semibold)).foregroundStyle(.black)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Color.white, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.empty")
+            Button { showSaved = true } label: {
+                Label("Začni rutino", systemImage: "play.fill").font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Theme.primaryFill, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.startRoutine")
+        }
+        .disabled(env.session != nil)
+        let calendar = Self.weekCalendar
+        MyWeekCard(days: HomeStats.week(homeStarts, now: env.now(), calendar: calendar),
+                   streak: HomeStats.weekStreak(homeStarts, now: env.now(), calendar: calendar),
+                   workouts: HomeStats.week(homeStarts, now: env.now(), calendar: calendar).filter(\.trained).count,
+                   now: env.now(), open: { showDatePicker = true })
+        HStack(alignment: .firstTextBaseline) {
+            Text("Moje rutine").font(.title3.weight(.bold)).foregroundStyle(Theme.textPrimary)
+            Spacer()
+            Button("Vse") { showSaved = true }
+                .font(.subheadline)
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityIdentifier("home.allRoutines")
+        }
+        .padding(.top, 4)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(sortedHomeRoutines) { routine in
+                    Button { openRoutine = routine } label: { routineCard(routine) }
+                        .buttonStyle(.plain)
+                }
+                Button { newRoutine = env.newRoutineDraft() } label: {
+                    Label("Nova", systemImage: "plus").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(width: 110, height: 120)
+                        .background(Theme.card, in: .rect(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.newRoutine")
+            }
+        }
+        .scrollClipDisabled()
+    }
+
+    /// ISO weeks (Monday first) in the phone's time zone.
+    private static var weekCalendar: Calendar {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .current
+        return calendar
+    }
+
+    private func readiness(_ routine: Routine) -> Int? {
+        HomeStats.readiness(routine, exercise: { env.library.exercise($0) },
+                            recovery: { homeSnapshot.recovery(of: $0).percent })
+    }
+
+    /// Most ready first (Motra's "match"); unknown at the end.
+    private var sortedHomeRoutines: [Routine] {
+        homeRoutines.sorted { (readiness($0) ?? -1) > (readiness($1) ?? -1) }
+    }
+
+    private func routineCard(_ routine: Routine) -> some View {
+        RoutineCard(routine: routine, readiness: readiness(routine),
+                    muscles: RoutineSummary.muscles(routine) { env.library.exercise($0) },
+                    minutes: RoutineSummary.estimatedMinutes(routine) { item in
+                        env.workingRest(exerciseId: item.exerciseId, defaultSec: env.profile.restSec)
+                    })
+    }
+
+    /// Prazen trening: a workout without a plan; exercises are added in it.
+    private func startEmpty() {
+        guard env.session == nil else {
+            showWorkout = true
+            return
+        }
+        env.startSession(routine: nil)
+        startEntry = nil
+        showWorkout = env.session != nil
+    }
+
+    /// The home screen's data: workout starts for the week and streak, and the saved workouts it offers.
+    private func reloadHome() {
+        homeStarts = ((try? env.workouts.recent(limit: 400)) ?? []).map(\.startedAt)
+        homeRoutines = ((try? env.routines.all()) ?? []).filter { !$0.paused && !$0.exercises.isEmpty }
     }
 
     /// Today only: the gym, the injury-note check-in, an agent's proposal, sync and recovery.
@@ -220,7 +363,7 @@ struct TodayView: View {
                     showWorkout = true
                 }
             } else if day.isToday {
-                startAndBuild
+                EmptyView() // the home screen has its own buttons
             } else {
                 SecondaryGlassButton(title: "Back to today", identifier: "today.backToToday", minHeight: 56) {
                     show(.today)
@@ -325,6 +468,7 @@ struct TodayView: View {
     }
 
     private func reload() {
+        reloadHome()
         // The plan may have changed underneath (My Plan, sync, a new day): the exercise screen shows the new plan
         // (and closes if its exercise is gone). The history cache stays: only a data change empties it.
         activityDays = env.recentActivityDays()

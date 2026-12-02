@@ -25,7 +25,7 @@ final class LimitsCheckInUITests: XCTestCase {
     }
 
     private func openLimitsSettings(_ app: XCUIApplication) {
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         app.buttons["log.settings"].tap()
         scrollAndTap(app, app.buttons["settings.limits"])
         XCTAssertTrue(element(app, "limits.edit.note").waitForExistence(timeout: 5))
@@ -54,15 +54,15 @@ final class LimitsCheckInUITests: XCTestCase {
         scrollAndTap(app, app.buttons["limits.edit.save"])
         XCTAssertTrue(app.buttons["settings.limits"].waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         let chip = element(app, "today.limits")
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         XCTAssertTrue(chip.label.hasPrefix("Shoulder: no overhead pressing \u{00B7} until "), chip.label)
 
-        app.tabBars.buttons["Log"].tap()
+        app.tabBars.buttons["Dnevnik"].tap()
         scrollAndTap(app, app.buttons["settings.limits"])
         scrollAndTap(app, app.buttons["limits.edit.clear"])
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 5))
         XCTAssertFalse(element(app, "today.limits").exists)
     }
@@ -79,7 +79,7 @@ final class LimitsCheckInUITests: XCTestCase {
         scrollAndTap(app, app.buttons["limits.edit.save"])
         XCTAssertTrue(app.buttons["settings.limits"].waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Trening"].tap()
         let chip = element(app, "today.limits")
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         XCTAssertTrue(chip.label.hasPrefix("Ankle sprain: no leg loading \u{00B7} until "), chip.label)

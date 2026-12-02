@@ -10,7 +10,7 @@ final class ExercisePhotoUITests: XCTestCase {
     }
 
     private func openBenchDetail(_ app: XCUIApplication) {
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         let search = app.librarySearch()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -87,7 +87,7 @@ final class WgerUITests: XCTestCase {
     }
 
     private func openDetail(_ app: XCUIApplication, search text: String, id: String) {
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons["Vaje"].tap()
         let search = app.librarySearch()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
