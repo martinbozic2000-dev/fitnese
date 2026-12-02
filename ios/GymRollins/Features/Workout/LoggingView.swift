@@ -22,6 +22,8 @@ struct LoggingView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showOptions = false
+    /// "Ura ne snema": how to get the watch recording (Apple Fitness, Strava).
+    @State private var showWatchHelp = false
     @State private var showRestSettings = false
     @State private var showHistory = false
     @State private var showPlates = false
@@ -469,18 +471,56 @@ extension LoggingView {
         }
     }
 
+    /// The workout clock, and whether the Apple Watch records the workout: green while it does, orange once it should
+    /// have started and hasn't (a tap says how to fix it).
     private func clockCapsule(_ session: WorkoutSession) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
-            HStack(spacing: 6) {
-                Image(systemName: "timer").font(.caption.weight(.semibold)).accessibilityHidden(true)
-                Text(DurationFormatter.clock(session.elapsed(at: env.now()))).font(Theme.number(15))
+            let elapsed = session.elapsed(at: env.now())
+            let watch = WatchRecordingStatus.of(elapsed: elapsed, healthEnabled: env.health.isEnabled,
+                                                watchAppInstalled: WatchPresence.appInstalled,
+                                                claimedByWatch: env.health.isClaimedByWatch(session.workout.id))
+            Button { if watch == .notRecording { showWatchHelp = true } } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "timer").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                    Text(DurationFormatter.clock(elapsed)).font(Theme.number(15))
+                    watchIcon(watch)
+                }
+                .foregroundStyle(Theme.textPrimary)
             }
-            .foregroundStyle(Theme.textPrimary)
+            .buttonStyle(.plain)
+            .accessibilityValue(Self.watchLabel(watch) ?? "")
         }
         .padding(.horizontal, 12)
         .frame(height: 32)
         .glassCapsule()
         .accessibilityIdentifier("logging.clock")
+        .alert("Ura ne snema", isPresented: $showWatchHelp) {
+            Button("V redu", role: .cancel) {}
+        } message: {
+            Text("Odpri Fitnese na uri in dovoli dostop do Zdravja. Ura nato začne snemati utrip in kalorije, "
+                + "trening pa se shrani v Apple Fitness in od tam na Stravo.")
+        }
+    }
+
+    @ViewBuilder
+    private func watchIcon(_ status: WatchRecordingStatus) -> some View {
+        switch status {
+        case .notApplicable: EmptyView()
+        case .waiting:
+            Image(systemName: "applewatch").font(.caption).foregroundStyle(Theme.textSecondary)
+        case .recording:
+            Image(systemName: "applewatch.radiowaves.left.and.right").font(.caption).foregroundStyle(Theme.success)
+        case .notRecording:
+            Image(systemName: "applewatch.slash").font(.caption.weight(.semibold)).foregroundStyle(Theme.record)
+        }
+    }
+
+    static func watchLabel(_ status: WatchRecordingStatus) -> String? {
+        switch status {
+        case .notApplicable, .waiting: nil
+        case .recording: "Ura snema"
+        case .notRecording: "Ura ne snema"
+        }
     }
 
     @ViewBuilder

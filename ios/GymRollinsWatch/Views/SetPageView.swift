@@ -12,6 +12,7 @@ struct SetPageView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 if let rest = app.workout.runningRest { RestBanner(rest: rest) }
+                if !app.recorder.status.isRunning && !app.recorder.isBusy { NotRecordingBanner() }
                 header
                 if let rows = workout.sets, !rows.isEmpty {
                     ForEach(rows) { row in
@@ -211,5 +212,26 @@ struct RestBanner: View {
         }
         .padding(6)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+    }
+}
+
+/// The workout runs on the phone but this watch isn't recording it (its session failed or never started): without it
+/// Apple Fitness and Strava get no workout with heart rate and calories. "Snemaj" starts it from here.
+struct NotRecordingBanner: View {
+    @Environment(WatchAppModel.self) private var app
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Ura ne snema", systemImage: "applewatch.slash")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.orange)
+            if let error = app.recorder.lastError {
+                Text(error).font(.caption2).foregroundStyle(.secondary)
+            }
+            Button("Snemaj") { app.startRecordingNow() }
+                .tint(.orange)
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.orange.opacity(0.15)))
     }
 }

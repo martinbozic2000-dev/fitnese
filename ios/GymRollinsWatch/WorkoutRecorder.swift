@@ -65,7 +65,7 @@ final class WorkoutRecorder: NSObject {
             lastError = nil
         } catch {
             Self.log.error("Workout session start failed: \(error.localizedDescription, privacy: .public)")
-            lastError = "Couldn't start the workout on your watch."
+            lastError = "Ura ne more snemati. Dovoli Fitnese dostop do Zdravja."
             reset()
         }
     }

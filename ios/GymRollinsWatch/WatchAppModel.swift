@@ -57,6 +57,18 @@ final class WatchAppModel {
         }
     }
 
+    /// "Snemaj" on the watch: starts recording the running phone workout now, in the foreground, where HealthKit can
+    /// ask for access (a session the phone woke in the background can't, so it may have failed).
+    func startRecordingNow() {
+        guard let running = workout.workout, !recorder.status.isRunning else { return }
+        let start = max(running.startedAt, Date().addingTimeInterval(-WatchRecorderPolicy.maxBackdate))
+        Task {
+            await recorder.prepare()
+            await recorder.start(workoutId: running.id, name: running.name, startDate: min(start, Date()))
+            if recorder.status.isRunning { drive() }
+        }
+    }
+
     func recoverWorkout() {
         Task {
             await recorder.recover()
