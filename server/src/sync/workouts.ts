@@ -51,6 +51,8 @@ const SET: readonly Column[] = [
   { name: 'rpe', kind: 'real', nullable: true },
   { name: 'multiplier', kind: 'real', fallback: 1 },
   { name: 'completed_at', kind: 'ts', nullable: true },
+  // A drop set or cool-down set; null for plain sets (and from apps that predate it).
+  { name: 'style', kind: 'text', nullable: true },
 ]
 
 /** Push only: the server version this edit was made on, and Keep this iPhone's. */

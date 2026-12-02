@@ -33,7 +33,7 @@ enum SessionPlanner {
         let multiplier = multiplier(for: exercise)
         let fresh = sets.map {
             WorkoutSet(weightKg: $0.weightKg, weightLb: $0.weightLb, reps: $0.reps, sec: $0.sec, minutes: $0.minutes,
-                       distanceM: $0.distanceM, warmup: $0.warmup, multiplier: multiplier)
+                       distanceM: $0.distanceM, warmup: $0.warmup, multiplier: multiplier, style: $0.style)
         }
         return WorkoutEntry(exerciseId: item.exerciseId, sets: fresh, supersetGroup: item.supersetGroup)
     }

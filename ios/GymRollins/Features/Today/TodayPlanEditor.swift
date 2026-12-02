@@ -171,7 +171,8 @@ final class TodayPlanEditor {
               previous.warmups == sets.map(\.warmup) else { return sets }
         return zip(sets, previous.ids).map { set, id in
             WorkoutSet(id: id, weightKg: set.weightKg, weightLb: set.weightLb, reps: set.reps, sec: set.sec,
-                       minutes: set.minutes, distanceM: set.distanceM, warmup: set.warmup, multiplier: set.multiplier)
+                       minutes: set.minutes, distanceM: set.distanceM, warmup: set.warmup, multiplier: set.multiplier,
+                       style: set.style)
         }
     }
 

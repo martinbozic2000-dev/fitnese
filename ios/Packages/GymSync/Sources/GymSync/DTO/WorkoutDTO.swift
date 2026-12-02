@@ -190,9 +190,11 @@ public struct WorkoutSetDTO: Codable, Sendable, Equatable {
     public let rpe: Double?
     public let multiplier: Double
     public let completedAt: Date?
+    /// "drop" / "cooldown"; nil for plain sets and from servers or apps that predate it.
+    public let style: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, position, r, sec, min, done, warmup, rir, rpe, multiplier
+        case id, position, r, sec, min, done, warmup, rir, rpe, multiplier, style
         case wKg = "w_kg", wLb = "w_lb", distM = "dist_m", completedAt = "completed_at"
     }
 
@@ -211,11 +213,13 @@ public struct WorkoutSetDTO: Codable, Sendable, Equatable {
         rpe = s.rpe
         multiplier = s.multiplier
         completedAt = s.completedAt
+        style = s.style?.rawValue
     }
 
     /// The set; a `w_lb` that disagrees with `w_kg` is dropped (`WorkoutSet`'s init).
     public var domain: WorkoutSet {
         WorkoutSet(id: id, weightKg: wKg, weightLb: wLb, reps: r, sec: sec, minutes: min, distanceM: distM, done: done,
-                   warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier, completedAt: completedAt)
+                   warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier, completedAt: completedAt,
+                   style: style.flatMap(SetStyle.init(rawValue:)))
     }
 }

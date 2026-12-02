@@ -4,6 +4,17 @@ public enum WorkoutSource: String, Codable, Sendable {
     case app, `import`
 }
 
+/// What a set is for, beyond warm-up and working: a drop set (straight after the set before, lighter, no rest) or a
+/// cool-down set. Nil is a plain set; warm-ups stay `warmup`.
+public enum SetStyle: String, Codable, Sendable, CaseIterable {
+    case drop, cooldown
+}
+
+/// A set's kind as the logging screen offers it (Motra's set menu): warm-up, working, drop set, cool-down.
+public enum SetKind: String, Sendable, CaseIterable {
+    case warmup, working, drop, cooldown
+}
+
 public struct WorkoutSet: Codable, Sendable, Identifiable, Hashable {
     public let id: UUID
     public let weightKg: Double
@@ -21,10 +32,14 @@ public struct WorkoutSet: Codable, Sendable, Identifiable, Hashable {
     /// Volume multiplier (2 for a pair of dumbbells logged per hand).
     public let multiplier: Double
     public let completedAt: Date?
+    /// Drop set or cool-down; nil for a plain (working or warm-up) set. Never set together with `warmup`.
+    public let style: SetStyle?
 
     public init(id: UUID = UUID(), weightKg: Double, weightLb: Double? = nil, reps: Int, sec: Int? = nil,
                 minutes: Double? = nil, distanceM: Double? = nil, done: Bool = false, warmup: Bool = false,
-                rir: Double? = nil, rpe: Double? = nil, multiplier: Double = 1, completedAt: Date? = nil) {
+                rir: Double? = nil, rpe: Double? = nil, multiplier: Double = 1, completedAt: Date? = nil,
+                style: SetStyle? = nil) {
+        self.style = warmup ? nil : style
         self.id = id
         self.weightKg = weightKg
         self.weightLb = PoundWeight.agreeing(weightLb, kg: weightKg)
@@ -47,11 +62,12 @@ public struct WorkoutSet: Codable, Sendable, Identifiable, Hashable {
     public func completing(at date: Date) -> WorkoutSet {
         WorkoutSet(id: id, weightKg: weightKg, weightLb: weightLb, reps: reps, sec: sec, minutes: minutes,
                    distanceM: distanceM, done: true, warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier,
-                   completedAt: date)
+                   completedAt: date, style: style)
     }
 
     enum CodingKeys: String, CodingKey {
         case id, weightKg, weightLb, reps, sec, minutes, distanceM, done, warmup, rir, rpe, multiplier, completedAt
+        case style
     }
 
     /// Custom decode so imported/older payloads that omit a defaulted property (e.g. `done`)
@@ -72,7 +88,9 @@ public struct WorkoutSet: Codable, Sendable, Identifiable, Hashable {
             rir: try c.decodeIfPresent(Double.self, forKey: .rir),
             rpe: try c.decodeIfPresent(Double.self, forKey: .rpe),
             multiplier: try c.decodeIfPresent(Double.self, forKey: .multiplier) ?? 1,
-            completedAt: try c.decodeIfPresent(Date.self, forKey: .completedAt)
+            completedAt: try c.decodeIfPresent(Date.self, forKey: .completedAt),
+            // An unknown style from a newer app reads as a plain set.
+            style: (try? c.decodeIfPresent(SetStyle.self, forKey: .style)) ?? nil
         )
     }
 }

@@ -11,32 +11,54 @@ extension WorkoutSet {
     public func with(weight: PoundWeight, reps: Int) -> WorkoutSet {
         WorkoutSet(id: id, weightKg: weight.kg, weightLb: weight.lb, reps: reps, sec: sec, minutes: minutes,
                    distanceM: distanceM, done: done, warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier,
-                   completedAt: completedAt)
+                   completedAt: completedAt, style: style)
     }
 
     public func with(sec: Int?) -> WorkoutSet {
         WorkoutSet(id: id, weightKg: weightKg, weightLb: weightLb, reps: reps, sec: sec, minutes: minutes,
                    distanceM: distanceM, done: done, warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier,
-                   completedAt: completedAt)
+                   completedAt: completedAt, style: style)
     }
 
     public func with(minutes: Double?, distanceM: Double?) -> WorkoutSet {
         WorkoutSet(id: id, weightKg: weightKg, weightLb: weightLb, reps: reps, sec: sec, minutes: minutes,
                    distanceM: distanceM, done: done, warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier,
-                   completedAt: completedAt)
+                   completedAt: completedAt, style: style)
     }
 
     public func with(multiplier: Double) -> WorkoutSet {
         WorkoutSet(id: id, weightKg: weightKg, weightLb: weightLb, reps: reps, sec: sec, minutes: minutes,
                    distanceM: distanceM, done: done, warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier,
-                   completedAt: completedAt)
+                   completedAt: completedAt, style: style)
     }
 
     /// Reps in reserve as rated after the set (`SetEffort`); nil clears it.
     public func with(rir: Double?) -> WorkoutSet {
         WorkoutSet(id: id, weightKg: weightKg, weightLb: weightLb, reps: reps, sec: sec, minutes: minutes,
                    distanceM: distanceM, done: done, warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier,
-                   completedAt: completedAt)
+                   completedAt: completedAt, style: style)
+    }
+
+    /// Warm-up, working, drop set or cool-down.
+    public var kind: SetKind {
+        if warmup { return .warmup }
+        switch style {
+        case .drop?: return .drop
+        case .cooldown?: return .cooldown
+        case nil: return .working
+        }
+    }
+
+    /// This set as `kind` (the set menu); everything else stays.
+    public func with(kind: SetKind) -> WorkoutSet {
+        let style: SetStyle? = switch kind {
+        case .drop: .drop
+        case .cooldown: .cooldown
+        case .warmup, .working: nil
+        }
+        return WorkoutSet(id: id, weightKg: weightKg, weightLb: weightLb, reps: reps, sec: sec, minutes: minutes,
+                          distanceM: distanceM, done: done, warmup: kind == .warmup, rir: rir, rpe: rpe,
+                          multiplier: multiplier, completedAt: completedAt, style: style)
     }
 
     /// Fresh copy (new id, not done) used for "Add set": the same weight, pound number and all.

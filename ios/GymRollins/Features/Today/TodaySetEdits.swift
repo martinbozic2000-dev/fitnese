@@ -79,6 +79,6 @@ enum TodaySetEdits {
     private static func fresh(_ set: WorkoutSet, warmup: Bool, keepId: Bool = false) -> WorkoutSet {
         WorkoutSet(id: keepId ? set.id : UUID(), weightKg: set.weightKg, weightLb: set.weightLb, reps: set.reps,
                    sec: set.sec, minutes: set.minutes, distanceM: set.distanceM, warmup: warmup,
-                   multiplier: set.multiplier)
+                   multiplier: set.multiplier, style: set.style)
     }
 }

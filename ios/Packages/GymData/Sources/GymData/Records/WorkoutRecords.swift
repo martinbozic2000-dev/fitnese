@@ -89,11 +89,15 @@ public final class SetRecord {
     public var rpe: Double?
     public var multiplier: Double
     public var completedAt: Date?
+    /// "drop" / "cooldown" (`SetStyle`); nil for plain sets and rows written before it existed. An optional with no
+    /// default, so the store migrates lightweight.
+    public var style: String?
     public var entry: WorkoutEntryRecord?
 
     public init(id: UUID, position: Int, weightKg: Double, weightLb: Double? = nil, reps: Int, sec: Int?,
                 minutes: Double?, distanceM: Double?, done: Bool, warmup: Bool, rir: Double?, rpe: Double?,
-                multiplier: Double, completedAt: Date?) {
+                multiplier: Double, completedAt: Date?, style: String? = nil) {
+        self.style = style
         self.id = id
         self.position = position
         self.weightKg = weightKg

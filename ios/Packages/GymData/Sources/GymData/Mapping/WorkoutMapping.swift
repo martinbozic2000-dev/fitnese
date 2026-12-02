@@ -48,13 +48,13 @@ extension SetRecord {
     public var value: WorkoutSet {
         WorkoutSet(id: id, weightKg: weightKg, weightLb: weightLb, reps: reps, sec: sec, minutes: minutes,
                    distanceM: distanceM, done: done, warmup: warmup, rir: rir, rpe: rpe, multiplier: multiplier,
-                   completedAt: completedAt)
+                   completedAt: completedAt, style: style.flatMap(SetStyle.init(rawValue:)))
     }
 
     public convenience init(_ value: WorkoutSet, position: Int) {
         self.init(id: value.id, position: position, weightKg: value.weightKg, weightLb: value.weightLb,
                   reps: value.reps, sec: value.sec, minutes: value.minutes, distanceM: value.distanceM,
                   done: value.done, warmup: value.warmup, rir: value.rir, rpe: value.rpe, multiplier: value.multiplier,
-                  completedAt: value.completedAt)
+                  completedAt: value.completedAt, style: value.style?.rawValue)
     }
 }
