@@ -122,6 +122,11 @@ test('list_workouts: summaries newest first with working sets, volume and top se
   assertEquals(first.top_sets[0].weight_kg, 68.04)
 })
 
+test('list_workouts: each summary says when the workout started', async () => {
+  const out = json(await listWorkouts(await ctx(), {}))
+  for (const w of out.workouts) assertEquals(w.started_at.slice(0, 10), w.date)
+})
+
 test('list_workouts: a date-only `until` includes that whole day', async () => {
   const c = await ctx()
   const out = json(await listWorkouts(c, { since: '2026-09-12', until: '2026-09-15' }))

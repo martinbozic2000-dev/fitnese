@@ -150,6 +150,8 @@ function workoutSummary(w: WorkoutRow, names: Map<string, ExerciseRow>, unit: We
   return {
     id: w.id,
     date: isoDate(w.started_at),
+    // When it started (UTC), so time-of-day habits (shift work) can be read from the list.
+    started_at: w.started_at,
     name: w.name,
     duration_min: durationMin(w),
     working_sets: entries.reduce((n, e) => n + workingSets(e.workout_sets).length, 0),

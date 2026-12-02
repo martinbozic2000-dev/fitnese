@@ -86,7 +86,7 @@ export const TOOL_SPECS = [
     name: 'list_workouts',
     title: 'List workouts',
     description:
-      `List logged workouts newest first with duration, working sets, volume and the top set per ` +
+      `List logged workouts newest first with start time, duration, working sets, volume and the top set per ` +
       'exercise, and active_kcal, avg_hr and effort (1–10 with its word) when Apple Health measured them. ' +
       `Defaults to the last 12 weeks. ${UNITS}`,
     input: schemas.listWorkouts,
