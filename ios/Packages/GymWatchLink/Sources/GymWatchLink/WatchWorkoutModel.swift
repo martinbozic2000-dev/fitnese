@@ -19,7 +19,7 @@ public final class WatchWorkoutModel {
     public static let extraRest: TimeInterval = 30
     /// A Log set the phone hasn't answered within this long may be tapped again.
     public static let pendingTimeout: TimeInterval = 5
-    public static let openPhoneNotice = "Open GymRollins on iPhone"
+    public static let openPhoneNotice = "Open Fitnese on iPhone"
 
     public private(set) var state: WatchState?
     /// A one-line message for the user (e.g. the phone isn't reachable), nil when there's nothing to say.
