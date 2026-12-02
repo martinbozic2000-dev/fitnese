@@ -11,6 +11,7 @@ enum ImportAliases {
         case .strong: "strong-aliases"
         case .hevy: "hevy-aliases"
         case .fitNotes: "fitnotes-aliases"
+        case .motra: "motra-aliases"
         }
     }
 

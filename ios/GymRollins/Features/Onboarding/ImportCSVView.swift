@@ -82,7 +82,7 @@ struct ImportCSVView: View {
             }
             .padding(.horizontal, Theme.gutter).padding(.bottom, 8)
         }
-        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
+        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: Self.fileTypes) { result in
             handle(result)
         }
         .task {
@@ -93,6 +93,10 @@ struct ImportCSVView: View {
         .onChange(of: source) { buildPlan() }
         .onChange(of: weightUnit) { if needsWeightUnit { buildPlan() } }
     }
+
+    /// CSV exports, and Motra's .xlsx (`ImportFile` turns it into CSV text).
+    static let fileTypes: [UTType] = [.commaSeparatedText, .plainText, .spreadsheet]
+        + [UTType("org.openxmlformats.spreadsheetml.sheet")].compactMap { $0 }
 
     private var header: some View {
         HStack {
@@ -107,7 +111,7 @@ struct ImportCSVView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
                     Image(systemName: "square.and.arrow.down").foregroundStyle(Theme.textPrimary)
-                    Text("Import CSV from another app").font(.body.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                    Text("Import from another app").font(.body.weight(.bold)).foregroundStyle(Theme.textPrimary)
                     Spacer()
                     if plan != nil {
                         Image(systemName: "checkmark").foregroundStyle(Theme.accent).accessibilityHidden(true)

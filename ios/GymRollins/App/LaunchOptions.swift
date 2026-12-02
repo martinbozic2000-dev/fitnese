@@ -81,7 +81,7 @@ struct LaunchOptions {
     /// (`ImportFixture.csv`) instead of presenting `.fileImporter`, since XCUITest can't drive the Files UI
     /// reliably. DEBUG-only; never available in a Release build.
     let importFixture: Bool
-    /// `-importFixture <source>` (`fitbod`, `strong`, `hevy`, `fitNotes`): which sample export to use; Fitbod when
+    /// `-importFixture <source>` (`fitbod`, `strong`, `hevy`, `fitNotes`, `motra`): which sample export to use; Fitbod when
     /// no (or an unknown) value follows.
     let importFixtureSource: ImportSource
     #endif

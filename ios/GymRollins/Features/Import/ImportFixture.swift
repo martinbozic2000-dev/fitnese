@@ -2,7 +2,7 @@
 import Foundation
 import GymCore
 
-/// Sample exports used when launched with `-importFixture [fitbod|strong|hevy|fitNotes]` (default Fitbod):
+/// Sample exports used when launched with `-importFixture [fitbod|strong|hevy|fitNotes|motra]` (default Fitbod):
 /// `ImportCSVView` uses this text directly instead of presenting `.fileImporter`, since XCUITest can't drive the
 /// system Files picker reliably. Kept as embedded strings (rather than bundled files + `Bundle.main.url`) because
 /// the app target and the `GymRollinsTests` fixtures live in different bundles.
@@ -21,6 +21,7 @@ enum ImportFixture {
         case .strong: strong
         case .hevy: hevy
         case .fitNotes: fitNotes
+        case .motra: motra
         }
     }
 
@@ -119,6 +120,20 @@ enum ImportFixture {
     2026-01-07,Running (Treadmill),Cardio,,,,5,km,25:30,,dt
     2026-01-07,Cycling,Cardio,,,,10,mi,1:00:00,,dt
     2026-01-07,Zorblax Carry,Legs,40.0,,20,,,,,wr
+    """
+
+    /// Motra's .xlsx export as `MotraWorkbook` flattens it.
+    static let motra = """
+    Motra Workout,Workout Start,Workout End,Exercise,Weight (kgs),Reps,Time (seconds),Distance (m),Note
+    "Monday Evening Push, Heavy",2026-01-05 18:00:00,2026-01-05 19:10:00,Barbell Bench Press,60,10,31.8,0,
+    "Monday Evening Push, Heavy",2026-01-05 18:00:00,2026-01-05 19:10:00,Barbell Bench Press,80,8,25.5,0,"Paused, 1s"
+    "Monday Evening Push, Heavy",2026-01-05 18:00:00,2026-01-05 19:10:00,Pull-Up,10,6,20.1,0,
+    "Monday Evening Push, Heavy",2026-01-05 18:00:00,2026-01-05 19:10:00,Pull-Up,0,8,18,0,
+    "Monday Evening Push, Heavy",2026-01-05 18:00:00,2026-01-05 19:10:00,Dumbbell Shrug,40,12,30,0,
+    "Monday Evening Push, Heavy",2026-01-05 18:00:00,2026-01-05 19:10:00,Wall Sit,0,0,45,0,
+    Friday Morning Legs,2026-01-09 07:30:00,2026-01-09 08:25:00,Machine Pendulum Squat,100,10,40.2,0,
+    Friday Morning Legs,2026-01-09 07:30:00,2026-01-09 08:25:00,Machine Pendulum Squat,110,x,38,0,
+    Friday Morning Legs,2026-01-09 07:30:00,2026-01-09 08:25:00,Zorblax Press,30,10,20,0,
     """
 }
 #endif

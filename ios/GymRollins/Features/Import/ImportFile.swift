@@ -1,6 +1,8 @@
 import Foundation
+import GymCore
 
-/// Reads a CSV the owner picked for import, refusing oversized files before loading them into memory.
+/// Reads an export the owner picked for import, refusing oversized files before loading them into memory. A CSV comes
+/// back as its text; a spreadsheet (.xlsx, Motra's export) as the CSV `MotraWorkbook` makes of it.
 enum ImportFile {
     /// Far above any real Fitbod export (years of history is a few MB).
     static let maxBytes = 25 * 1024 * 1024
@@ -8,11 +10,14 @@ enum ImportFile {
     enum Failure: Error, Equatable {
         case tooLarge
         case unreadable
+        /// A spreadsheet with no Motra workouts in it.
+        case unsupportedSpreadsheet
 
         var message: String {
             switch self {
             case .tooLarge: "That file is too large to import (the limit is 25 MB)."
             case .unreadable: "Couldn't read that file."
+            case .unsupportedSpreadsheet: "This spreadsheet isn't a Motra export. Other apps' exports are CSV files."
             }
         }
     }
@@ -31,10 +36,22 @@ enum ImportFile {
             // Read at most one byte past the cap: the size can change between the check and the read.
             let data = try handle.read(upToCount: maxBytes + 1) ?? Data()
             guard data.count <= maxBytes else { throw Failure.tooLarge }
+            if MotraWorkbook.isSpreadsheet(data) { return try spreadsheetText(data) }
             guard let text = String(data: data, encoding: .utf8) else { throw Failure.unreadable }
             return text
         } catch let failure as Failure {
             throw failure
+        } catch {
+            throw .unreadable
+        }
+    }
+
+    /// Motra's .xlsx export as CSV text.
+    static func spreadsheetText(_ data: Data) throws(Failure) -> String {
+        do {
+            return try MotraWorkbook.csv(fromXLSX: data)
+        } catch .notMotra {
+            throw .unsupportedSpreadsheet
         } catch {
             throw .unreadable
         }

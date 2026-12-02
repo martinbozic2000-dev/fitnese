@@ -27,6 +27,7 @@ public enum WorkoutImporters {
         case .strong: StrongImporter.self
         case .hevy: HevyImporter.self
         case .fitNotes: FitNotesImporter.self
+        case .motra: MotraImporter.self
         }
     }
 

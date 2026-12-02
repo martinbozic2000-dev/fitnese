@@ -153,6 +153,9 @@ import Testing
         case .fitbod:
             "Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier\n"
                 + rows(more) { "2026-01-05 18:00:00 +0000,\($0), \($1 + 1),60.0,0.0,0.0,0.0,0.0,false,, 1.0" }
+        case .motra:
+            "Motra Workout,Workout Start,Workout End,Exercise,Weight (kgs),Reps,Time (seconds),Distance (m),Note\n"
+                + rows(more) { "Big day,2026-01-05 18:00:00,2026-01-05 19:10:00,\($0),60,\($1 + 1),30.5,0," }
         }
     }
 

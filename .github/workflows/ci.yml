@@ -1,5 +1,6 @@
 # Checks every pull request and every push to a branch other than main: the engine's tests (GymCore, GymWatchLink)
-# and a simulator build of the app with the watch app embedded. Nothing is signed or uploaded here.
+# a simulator build of the app with the watch app embedded, and the app's import tests on a simulator. Nothing is
+# signed or uploaded here.
 name: CI
 
 on:
@@ -71,3 +72,37 @@ jobs:
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO \
             | tee "$RUNNER_TEMP/build.log" | grep -E "error:|BUILD" || true
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.log" || { tail -150 "$RUNNER_TEMP/build.log"; exit 1; }
+
+  # The app's import unit tests (Motra .xlsx, the other apps' CSVs, aliases) on a simulator. Only these suites:
+  # the whole app test bundle takes far longer than a CI run should.
+  app-import-tests:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Import tests on an iPhone simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available -j \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          echo "Simulator: $DEVICE"
+          xcodebuild test -project GymRollins.xcodeproj -scheme GymRollins -configuration Debug \
+            -destination "id=$DEVICE" CODE_SIGNING_ALLOWED=NO \
+            -only-testing:GymRollinsTests/ImportFileTests \
+            -only-testing:GymRollinsTests/OtherAppsImportTests \
+            -only-testing:GymRollinsTests/ImportFixtureSyncTests \
+            -only-testing:GymRollinsTests/ImportSourceHelpTests \
+            | tee "$RUNNER_TEMP/test.log" | grep -E "error:|✘|✔ Test run|Test run with|TEST (SUCCEEDED|FAILED)|\*\* " || true
+          grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log" || { tail -200 "$RUNNER_TEMP/test.log"; exit 1; }

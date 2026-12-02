@@ -11,7 +11,7 @@ enum ImportSourceHelp {
     static func text(for source: ImportSource?) -> String {
         switch source {
         case nil:
-            "Pick the app, or let Fitnese recognize a Fitbod, Strong, Hevy or FitNotes export from its header."
+            "Pick the app, or let Fitnese recognize a Fitbod, Strong, Hevy, FitNotes or Motra export."
         case .fitbod?:
             "In Fitbod: Settings \u{2192} Export workout data, then save the CSV to Files."
         case .strong?:
@@ -22,6 +22,9 @@ enum ImportSourceHelp {
                 + "to Files."
         case .fitNotes?:
             "In FitNotes: Settings \u{2192} Data \u{2192} Spreadsheet Export, then save the CSV to Files."
+        case .motra?:
+            "In Motra: request a data export. Motra emails a link to an Excel file (.xlsx); save it to Files and pick "
+                + "it here as it is."
         }
     }
 
@@ -49,6 +52,12 @@ enum ImportSourceHelp {
             [("Date", "\u{2192} workout (one per day)", false), ("Exercise", "\u{2192} exercise", false),
              ("Weight \u{00B7} Reps", "\u{2192} set", false), ("Time \u{00B7} Distance", "\u{2192} cardio", false),
              ("Notes", "\u{2192} note", false), ("Category \u{00B7} Kind", "\u{2192} ignored", true)]
+        case .motra:
+            [("Title \u{00B7} Workout Start \u{00B7} Workout End", "\u{2192} workout", false),
+             ("Exercise", "\u{2192} exercise", false), ("Weight \u{00B7} Reps", "\u{2192} set", false),
+             ("Time (no reps) \u{00B7} Distance", "\u{2192} hold / carry", false), ("Note", "\u{2192} note", false),
+             ("Workouts without sets (runs)", "\u{2192} not imported", true),
+             ("Rest \u{00B7} Effort \u{00B7} Heart rate \u{00B7} Muscles", "\u{2192} ignored", true)]
         }
     }
 
@@ -59,7 +68,8 @@ enum ImportSourceHelp {
             return "That file is empty."
         case .unrecognizedHeader:
             guard let selected else {
-                return "Couldn't recognize this file. Supported: Fitbod, Strong, Hevy and FitNotes CSV exports."
+                return "Couldn't recognize this file. Supported: Fitbod, Strong, Hevy and FitNotes CSV exports, "
+                    + "and Motra's Excel file."
             }
             let columns = WorkoutImporters.importer(for: selected).expectedHeader.joined(separator: ", ")
             return "This doesn't look like a \(selected.displayName) export. Expected columns: \(columns)"

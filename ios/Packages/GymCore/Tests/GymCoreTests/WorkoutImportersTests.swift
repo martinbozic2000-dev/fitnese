@@ -20,6 +20,7 @@ import Testing
         #expect(try WorkoutImporters.parse(StrongImporterTests.sample, source: nil).source == .strong)
         #expect(try WorkoutImporters.parse(HevyImporterTests.sample, source: nil).source == .hevy)
         #expect(try WorkoutImporters.parse(FitNotesImporterTests.sample, source: nil).source == .fitNotes)
+        #expect(try WorkoutImporters.parse(MotraImporterTests.flat, source: nil).source == .motra)
     }
 
     @Test func explicitSourceMatchingTheFileParses() throws {

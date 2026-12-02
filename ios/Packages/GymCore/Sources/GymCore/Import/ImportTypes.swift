@@ -1,8 +1,8 @@
 import Foundation
 
-/// The app a workout-history CSV came from.
+/// The app a workout-history export came from (CSV, or Motra's .xlsx flattened to CSV by `MotraWorkbook`).
 public enum ImportSource: String, Sendable, Codable, CaseIterable, Identifiable {
-    case fitbod, strong, hevy, fitNotes
+    case fitbod, strong, hevy, fitNotes, motra
 
     public var id: String { rawValue }
 
@@ -12,6 +12,7 @@ public enum ImportSource: String, Sendable, Codable, CaseIterable, Identifiable 
         case .strong: "Strong"
         case .hevy: "Hevy"
         case .fitNotes: "FitNotes"
+        case .motra: "Motra"
         }
     }
 }

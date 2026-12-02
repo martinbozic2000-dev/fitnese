@@ -53,7 +53,7 @@ extension ImportFixtures {
     // MARK: Plans
 
     @Test(arguments: [(ImportSource.strong, "Zorblax Carry (Dumbbell)"), (.hevy, "Zorblax Carry (Dumbbell)"),
-                      (.fitNotes, "Zorblax Carry")])
+                      (.fitNotes, "Zorblax Carry"), (.motra, "Zorblax Press")])
     func onlyTheMadeUpExerciseNeedsAChoice(_ source: ImportSource, unmatched: String) throws {
         #expect(try ImportFixtures.samplePlan(source).needsChoice == [unmatched])
     }
@@ -76,6 +76,24 @@ extension ImportFixtures {
         #expect(stats.rowErrors.map(\.line) == [8])
     }
 
+    @Test func motraPlanStats() throws {
+        let stats = try ImportFixtures.samplePlan(.motra).stats
+        #expect(stats.workouts == 2 && stats.sets == 8 && stats.warmupSets == 0)
+        #expect(stats.rowErrors.map(\.line) == [9])
+    }
+
+    /// Every library id in `motra-aliases.json` exists (a stale id would silently fall back to the matcher), and the
+    /// table covers each name once.
+    @Test func motraAliasesPointAtLibraryExercises() throws {
+        let lib = try ImportFixtures.library()
+        let aliases = try ImportAliases.load(.motra)
+        #expect(aliases.count == 100)
+        let ids = aliases.values.compactMap { $0 }
+        #expect(ids.allSatisfy { lib.exercise($0) != nil })
+        // Two Motra exercises never share one library exercise: their histories (and progression) stay apart.
+        #expect(Set(ids).count == ids.count)
+    }
+
     @Test func aliasesResolveTheSampleNames() throws {
         let strong = try ImportFixtures.samplePlan(.strong)
         #expect(strong.resolved("Bench Press (Barbell)") == .library("0025"))
@@ -86,6 +104,12 @@ extension ImportFixtures {
         let fitNotes = try ImportFixtures.samplePlan(.fitNotes)
         #expect(fitNotes.resolved("Flat Barbell Bench Press") == .library("0025"))
         #expect(fitNotes.resolved("Barbell Squat") == .library("0043"))
+        let motra = try ImportFixtures.samplePlan(.motra)
+        #expect(motra.resolved("Barbell Bench Press") == .library("0025"))
+        #expect(motra.resolved("Pull-Up") == .library("0652"))
+        #expect(motra.resolved("Dumbbell Shrug") == .library("0406"))
+        #expect(motra.resolved("Machine Pendulum Squat") == .custom)
+        #expect(motra.resolved("Wall Sit") == .custom)
     }
 
     // MARK: Import
@@ -130,7 +154,25 @@ extension ImportFixtures {
         #expect(all[0].endedAt == all[0].startedAt.addingTimeInterval(ImportService.assumedDuration))
     }
 
-    @Test(arguments: [ImportSource.strong, .hevy, .fitNotes])
+    @Test func motraWorkoutsKeepTitlesTimesAndAddedWeight() async throws {
+        let summary = try await importSample(.motra)
+        #expect(summary.workouts == 2 && summary.sets == 8 && summary.duplicatesSkipped == 0)
+        #expect(Set(summary.createdExercises.map(\.name)) == ["Machine Pendulum Squat", "Wall Sit", "Zorblax Press"])
+        let all = try saved()
+        #expect(all.map(\.name) == ["Monday Evening Push, Heavy", "Friday Morning Legs"])
+        let push = all[0]
+        #expect(push.note == "Imported from Motra")
+        #expect(push.endedAt == push.startedAt.addingTimeInterval(70 * 60))
+        let bench = try #require(push.entries.first { $0.exerciseId == "0025" })
+        #expect(bench.sets.map(\.weightKg) == [60, 80])
+        #expect(bench.sets.allSatisfy { $0.sec == nil })
+        #expect(bench.note == "Paused, 1s")
+        #expect(push.entries.first { $0.exerciseId == "0652" }?.sets.map(\.weightKg) == [10, 0])
+        // Motra logs a dumbbell's weight per hand, like the app.
+        #expect(push.entries.first { $0.exerciseId == "0406" }?.sets.map(\.multiplier) == [2])
+    }
+
+    @Test(arguments: [ImportSource.strong, .hevy, .fitNotes, .motra])
     func reimportIsIdempotent(_ source: ImportSource) async throws {
         let first = try await importSample(source)
         let second = try await importSample(source)
