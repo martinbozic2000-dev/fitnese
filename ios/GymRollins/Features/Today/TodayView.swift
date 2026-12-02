@@ -572,15 +572,33 @@ struct TodayView: View {
         .presentationDetents([.medium])
     }
 
+    /// The workout running, minimized (Motra): "exercise · Naslednja: 8 × 15 kg" and its time; a tap opens it.
     private func resumeBanner(_ session: WorkoutSession) -> some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            Text("Workout in progress \u{00B7} \(session.workout.name) \u{00B7} " +
-                 DurationFormatter.clock(session.elapsed(at: context.date)))
+        let line = MiniWorkoutText.line(workout: session.workout, currentEntryId: session.currentEntryId,
+                                        exercise: { env.library.exercise($0) }, unit: env.profile.unit)
+        return Button { showWorkout = true } label: {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                HStack(spacing: 10) {
+                    Image(systemName: session.isPaused ? "pause.fill" : "figure.strengthtraining.traditional")
+                        .foregroundStyle(Theme.accent)
+                    Text(line)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 4)
+                    Text(DurationFormatter.clock(session.elapsed(at: context.date)))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.textSecondary)
+                }
                 .font(.footnote.weight(.semibold))
-                .padding(.horizontal, 12).padding(.vertical, 7)
                 .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .glassCapsule()
-                .accessibilityIdentifier("today.resumeBanner")
+            }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Trening poteka: \(line)")
+        .accessibilityHint("Odpre trening")
+        .accessibilityIdentifier("today.resumeBanner")
     }
 }
