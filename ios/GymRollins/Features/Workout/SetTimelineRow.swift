@@ -122,7 +122,7 @@ struct SetTimelineRow: View {
     }
 
     /// No rest comes before a warm-up or drop set.
-    private var restsBefore: Bool { set.kind.restsBefore }
+    private var restsBefore: Bool { self.set.kind.restsBefore }
 
     private var caption: String? {
         guard isActive, mode == .reps || mode == .time else { return nil }
