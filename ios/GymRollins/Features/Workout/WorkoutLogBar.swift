@@ -23,7 +23,7 @@ struct WorkoutLogBar: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let now = env.now()
             Group {
-                if let rest = session.activeRest(at: now) {
+                if let rest = session.runningRest(at: now) {
                     RestBar(rest: rest, now: now, onMinus: { session.adjustRest(by: -15) },
                            onPlus: { session.adjustRest(by: 15) }, onSkip: { session.skipRest() })
                 } else if dynamicTypeSize.isAccessibilitySize {

@@ -185,7 +185,7 @@ struct WorkoutOverviewView: View {
     private var restCapsule: some View {
         if session.rest != nil {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                if let rest = session.activeRest(at: env.now()) {
+                if let rest = session.runningRest(at: env.now()) {
                     restButton(rest)
                 }
             }

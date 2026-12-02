@@ -60,6 +60,13 @@ struct WorkoutFlowView: View {
                             ExerciseDetailView(exerciseId: exerciseId)
                         }
                 }
+                // Ends a rest that ran out, once a second, outside any view update (the screens only read it).
+                .task(id: session.workout.id) {
+                    while !Task.isCancelled {
+                        session.expireFinishedRest(at: env.now())
+                        try? await Task.sleep(for: .seconds(1))
+                    }
+                }
                 // Once for the whole flow (overview and logging both show the rest timer).
                 .sensoryFeedback(trigger: session.restCompletions) { _, _ in
                     RestFeedback.onRestCompleted(soundEnabled: restSound)

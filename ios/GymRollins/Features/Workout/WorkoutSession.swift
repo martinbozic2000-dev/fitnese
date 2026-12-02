@@ -154,6 +154,20 @@ final class WorkoutSession: Identifiable {
         return nil
     }
 
+    /// The running rest at `date`, or nil, without clearing one that ran out: what views read while they draw (a
+    /// view must never change observed state mid-update; iOS 27 aborts on it). `expireFinishedRest` clears it.
+    func runningRest(at date: Date) -> RestTimer? {
+        guard let rest, !rest.isFinished(at: date) else { return nil }
+        return rest
+    }
+
+    /// Clears a rest that has run out (and counts the completion for the haptic). Called from a timer, never while a
+    /// view draws.
+    func expireFinishedRest(at date: Date) {
+        guard let rest, rest.isFinished(at: date) else { return }
+        _ = activeRest(at: date)
+    }
+
     func adjustRest(by seconds: TimeInterval) {
         guard let rest else { return }
         self.rest = rest.adjusted(by: seconds)
