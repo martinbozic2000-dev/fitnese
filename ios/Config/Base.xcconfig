@@ -4,8 +4,9 @@
 // the LOCAL Worker (scripts/server-up.sh). A deployed Worker's https address goes in Local.xcconfig, once the owner
 // approves the deploy (docs/cloudflare-checklist.md). Sign-in, sync, gym photos, exercise photos and Claude's
 // connector address (<API_URL>/mcp) all use it.
-// Fitnese has no server: an empty API_URL turns sync, sign-in and the Claude connector off (the app works offline).
-API_URL =
+// Fitnese: its own Worker on its own Cloudflare account (.github/workflows/server.yml), at workers.dev. An empty API_URL
+// would turn sync, sign-in and the Claude connector off (the app still works offline).
+API_URL = https:/$()/fitnese.martin-bozic2000.workers.dev
 
 // Own exercise photos (docs/media/README.md, "Hosting"): `bundle` = only photos bundled from Resources/OwnPhotos;
 // `storage` = photos in the API's public `exercise-photos` bucket first (<API_URL>/photos/exercises/, manifest-driven),
