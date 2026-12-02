@@ -16,6 +16,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Quick Linux check: config files parse and no private key slipped into the repo.
+  sanity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: YAML and plist parse
+        run: |
+          python3 -c "import yaml,sys; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" ios/project.yml ios/watch-embed.yml .github/workflows/*.yml
+          python3 -c "import plistlib; plistlib.load(open('ios/Config/ExportOptions.plist','rb'))"
+      - name: No private keys committed
+        run: |
+          if git grep -l "BEGIN PRIVATE KEY" -- . ':!.github/workflows/testflight.yml'; then echo "::error::Private key in repo"; exit 1; fi
+
   tests:
     runs-on: macos-26
     timeout-minutes: 45
