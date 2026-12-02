@@ -134,6 +134,20 @@ jobs:
           test -d "$RUNNER_TEMP/Fitnese.xcarchive" || { tail -200 "$RUNNER_TEMP/archive.log"; exit 1; }
           ls "$RUNNER_TEMP/Fitnese.xcarchive/Products/Applications/GymRollins.app/Watch" || echo "::warning::No watch app in the archive"
 
+      # The signed app must carry the entitlements the app needs. A capability missing on the App ID would otherwise
+      # ship quietly (Sign in with Apple then fails on the phone with a generic error).
+      - name: The signed app has its entitlements
+        run: |
+          APP="$RUNNER_TEMP/Fitnese.xcarchive/Products/Applications/GymRollins.app"
+          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/entitlements.plist" 2>/dev/null
+          for key in com.apple.developer.applesignin com.apple.developer.healthkit; do
+            grep -q "$key" "$RUNNER_TEMP/entitlements.plist" || {
+              echo "::error::The signed app lacks $key: enable that capability on the App ID in the developer portal"
+              exit 1
+            }
+          done
+          echo "Entitlements OK"
+
       - name: Upload to TestFlight
         working-directory: ios
         run: |
