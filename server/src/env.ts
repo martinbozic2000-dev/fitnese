@@ -1,5 +1,7 @@
 /** The Worker's bindings and vars (wrangler.jsonc; secrets in server/.dev.vars locally). */
 export interface Env {
+  // Fitnese deploys without R2, so at run time the three photo buckets may be unbound: every use goes through
+  // orNoBucket (photos/no-bucket.ts). The tests bind them.
   DB: D1Database
   /** gym-photos: shared listing photos, read by anyone through /photos/shared. */
   GYM_PHOTOS: R2Bucket

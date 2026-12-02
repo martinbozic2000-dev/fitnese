@@ -33,3 +33,4 @@ docs/media/*.jsonl
 
 # Simulator screenshots stay local (not published)
 docs/screenshots/
+server/wrangler.fitnese.json

@@ -1,6 +1,7 @@
 import { type Context, Hono } from 'hono'
 import type { AppEnv } from '../env.ts'
 import { errorBody } from '../http/errors.ts'
+import { orNoBucket } from './no-bucket.ts'
 import { PHOTO_HEADERS, PHOTO_NAME } from './objects.ts'
 import { sharedPhotoInUse } from './store.ts'
 
@@ -53,11 +54,11 @@ export const publicPhotoRoutes = new Hono<AppEnv>()
 publicPhotoRoutes.get('/shared/:name', async (c) => {
   const name = c.req.param('name')
   if (!PHOTO_NAME.test(name) || !(await sharedPhotoInUse(c.env.DB, name))) return notFound(c)
-  return serve(c, c.env.GYM_PHOTOS, name, 'image/jpeg', SHARED_CACHE)
+  return serve(c, orNoBucket(c.env.GYM_PHOTOS), name, 'image/jpeg', SHARED_CACHE)
 })
 
 publicPhotoRoutes.get('/exercises/:name', (c) => {
   const name = c.req.param('name')
-  if (name === MANIFEST) return serve(c, c.env.EXERCISE_PHOTOS, name, 'application/json', MANIFEST_CACHE)
-  return EXERCISE_PHOTO.test(name) ? serve(c, c.env.EXERCISE_PHOTOS, name, 'image/jpeg', EXERCISE_CACHE) : notFound(c)
+  if (name === MANIFEST) return serve(c, orNoBucket(c.env.EXERCISE_PHOTOS), name, 'application/json', MANIFEST_CACHE)
+  return EXERCISE_PHOTO.test(name) ? serve(c, orNoBucket(c.env.EXERCISE_PHOTOS), name, 'image/jpeg', EXERCISE_CACHE) : notFound(c)
 })

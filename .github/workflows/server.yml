@@ -1,0 +1,145 @@
+# Deploys the Worker in server/ to Fitnese's own Cloudflare account (never Outly's): the token in CLOUDFLARE_API_TOKEN
+# only reaches the account in CLOUDFLARE_ACCOUNT_ID. It runs on a push to main that changes server/, and by hand.
+#
+# Fitnese has no domain, so the Worker answers at https://fitnese.<account subdomain>.workers.dev. Nothing account-
+# specific is committed: the D1 database is created on the first run and found by name after that, and the deploy
+# config is written here from server/wrangler.jsonc. No R2 (it asks for a payment method); see src/photos/no-bucket.ts.
+# BETTER_AUTH_SECRET is made on the first deploy only, never printed, and kept after that (a new one would sign
+# everyone out).
+name: Server
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WORKER: fitnese
+      DATABASE: fitnese
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Secrets are set
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::CLOUDFLARE_API_TOKEN is not set in the repo's Actions secrets"; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::CLOUDFLARE_ACCOUNT_ID is not set in the repo's Actions secrets"; exit 1; }
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: The account's workers.dev subdomain
+        id: subdomain
+        run: |
+          set -o pipefail
+          SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);process.stdout.write(r.result?.subdomain??"")})') || true
+          if [ -z "$SUB" ]; then
+            echo "::error::The account has no workers.dev subdomain yet. Open Workers & Pages in the Cloudflare dashboard once, then run this again."
+            exit 1
+          fi
+          echo "url=https://$WORKER.$SUB.workers.dev" >> "$GITHUB_OUTPUT"
+
+      - name: The D1 database (created on the first run)
+        id: d1
+        run: |
+          ID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name===process.env.DATABASE);process.stdout.write(db?.uuid??"")})')
+          if [ -z "$ID" ]; then
+            npx wrangler d1 create "$DATABASE" > /dev/null
+            ID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name===process.env.DATABASE);process.stdout.write(db?.uuid??"")})')
+          fi
+          [ -n "$ID" ] || { echo "::error::Couldn't create or find the D1 database"; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: Fitnese's deploy config
+        env:
+          BASE_URL: ${{ steps.subdomain.outputs.url }}
+          DATABASE_ID: ${{ steps.d1.outputs.id }}
+        run: |
+          node -e '
+            const fs = require("fs")
+            // wrangler.jsonc has comments; strip whole-line ones (it has no others inside strings).
+            const text = fs.readFileSync("wrangler.jsonc", "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n")
+            const base = JSON.parse(text)
+            const config = {
+              name: process.env.WORKER,
+              main: base.main,
+              compatibility_date: base.compatibility_date,
+              compatibility_flags: base.compatibility_flags,
+              workers_dev: true,
+              preview_urls: false,
+              vars: {
+                ALLOW_PASSWORD_AUTH: "0",
+                APPLE_BUNDLE_IDS: "si.martinbozic.fitnese",
+                PUBLIC_BASE_URL: process.env.BASE_URL,
+              },
+              d1_databases: [{ binding: "DB", database_name: process.env.DATABASE, database_id: process.env.DATABASE_ID,
+                               migrations_dir: "migrations" }],
+            }
+            fs.writeFileSync("wrangler.fitnese.json", JSON.stringify(config, null, 2))
+          '
+
+      - name: Migrations
+        run: npx wrangler d1 migrations apply "$DATABASE" --remote --config wrangler.fitnese.json
+
+      - name: Deploy (with a new auth secret only on the first deploy)
+        run: |
+          # Only a Worker that doesn't exist yet gets a new secret. If the list fails for an existing Worker (a token
+          # without the right permission, say), stop: a new secret would sign everyone out.
+          WORKER_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER/settings")
+          HAS_SECRET=no
+          if [ "$WORKER_STATUS" = "200" ]; then
+            LIST=$(npx wrangler secret list --name "$WORKER") || { echo "::error::Couldn't list the Worker's secrets"; exit 1; }
+            echo "$LIST" | grep -q BETTER_AUTH_SECRET && HAS_SECRET=yes
+          elif [ "$WORKER_STATUS" != "404" ]; then
+            echo "::error::Couldn't tell whether the Worker exists (HTTP $WORKER_STATUS)"; exit 1
+          fi
+          if [ "$HAS_SECRET" = "yes" ]; then
+            npx wrangler deploy --config wrangler.fitnese.json
+          else
+            umask 077
+            SECRETS="$RUNNER_TEMP/secrets.env"
+            printf 'BETTER_AUTH_SECRET=%s\n' "$(openssl rand -base64 48 | tr -d '\n')" > "$SECRETS"
+            npx wrangler deploy --config wrangler.fitnese.json --secrets-file "$SECRETS"
+            rm -f "$SECRETS"
+          fi
+
+      - name: The server answers
+        env:
+          BASE_URL: ${{ steps.subdomain.outputs.url }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/.well-known/oauth-authorization-server") || true
+            [ "$CODE" = "200" ] && break
+            sleep 10
+          done
+          echo "OAuth discovery: HTTP $CODE"
+          [ "$CODE" = "200" ] || { echo "::error::The server doesn't answer at $BASE_URL"; exit 1; }
+          echo "### Server: $BASE_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Claude connector URL: \`$BASE_URL/mcp\`" >> "$GITHUB_STEP_SUMMARY"

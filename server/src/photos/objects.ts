@@ -1,5 +1,6 @@
 import type { Env } from '../env.ts'
 import { inJson } from '../sync/sql.ts'
+import { orNoBucket } from './no-bucket.ts'
 
 // Gym photos live in R2; who owns each one lives in D1's photo_objects, as storage.objects.owner_id did. Names are bare
 // random <uuid>.jpg: a folder per user in a public URL would give every reader that user's id.
@@ -21,7 +22,7 @@ export const PHOTO_HEADERS = {
 } as const
 
 export const bucketOf = (env: Env, bucket: GymBucket): R2Bucket =>
-  bucket === SHARED_BUCKET ? env.GYM_PHOTOS : env.GYM_PHOTOS_PRIVATE
+  orNoBucket(bucket === SHARED_BUCKET ? env.GYM_PHOTOS : env.GYM_PHOTOS_PRIVATE)
 
 /**
  * The names among `names` that the caller owns in `bucket` and whose object is stored. A row whose upload never wrote

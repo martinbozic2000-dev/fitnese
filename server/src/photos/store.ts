@@ -131,7 +131,7 @@ export async function privatePhoto(env: Env, me: string, name: string): Promise<
   if (!PHOTO_NAME.test(name)) return null
   const owned = await env.DB.prepare('SELECT 1 FROM photo_objects WHERE bucket = ?1 AND name = ?2 AND owner_id = ?3')
     .bind(PRIVATE_BUCKET, name, me).first()
-  return owned === null ? null : env.GYM_PHOTOS_PRIVATE.get(name)
+  return owned === null ? null : bucketOf(env, PRIVATE_BUCKET).get(name)
 }
 
 /**

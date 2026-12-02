@@ -21,4 +21,5 @@ export const Refusals = {
   unknownTarget: refusal(422, 'unknown_target', 'unknown target'),
   unknownListing: refusal(422, 'unknown_listing', 'unknown listing'),
   notAllowed: refusal(403, 'not_allowed', 'Not allowed.'),
+  photosUnavailable: refusal(422, 'photos_unavailable', "This server doesn't store photos."),
 } as const
