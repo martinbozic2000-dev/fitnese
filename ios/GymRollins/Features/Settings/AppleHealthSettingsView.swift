@@ -103,12 +103,19 @@ struct AppleHealthSettingsView: View {
         } header: {
             Text("Reading from Health")
         } footer: {
-            Text("Walks, runs and classes your Apple Watch or other apps record show in the Log and count toward your "
-                 + "streak. Steps, move, exercise and stand show on Today. Turning one off hides it here; nothing "
-                 + "already in the cloud is deleted."
-                 + (health.isEnabled ? "" : " While Apple Health is off nothing new is read, and these still hide "
-                    + "what was read before."))
+            Text(readingFooter)
         }
+    }
+
+    /// Built in steps: as one expression with the ternary it timed out the type checker on the CI Mac.
+    private var readingFooter: String {
+        var text: String = "Walks, runs and classes your Apple Watch or other apps record show in the Log and count "
+        text += "toward your streak. Steps, move, exercise and stand show on Today. Turning one off hides it here; "
+        text += "nothing already in the cloud is deleted."
+        if !health.isEnabled {
+            text += " While Apple Health is off nothing new is read, and these still hide what was read before."
+        }
+        return text
     }
 
     private var aboutSection: some View {
