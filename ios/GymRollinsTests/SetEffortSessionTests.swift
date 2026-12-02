@@ -111,7 +111,7 @@ import Testing
 
     @Test func chipTextAndVoiceOverLabels() {
         #expect(SetEffort.choices.map(SetEffortText.title) == ["0", "1", "2", "3", "4+"])
-        #expect(SetEffortText.accessibilityLabel(2) == "2 reps left")
+        #expect(SetEffortText.accessibilityLabel(2) == "2 ponovitve v rezervi")
         #expect(SetEffortText.accessibilityLabel(1) == "1 rep left")
         #expect(SetEffortText.accessibilityLabel(0) == "0 reps left, failure")
         #expect(SetEffortText.accessibilityLabel(4) == "4 or more reps left")

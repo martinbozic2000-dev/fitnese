@@ -78,9 +78,12 @@ import UIKit
             #expect(ratio >= 4.5, "\(name) on cardInner: \(ratio)")
         }
         #expect(Contrast.ratio(Theme.textTertiary, on: Theme.cardInner) < 4.5, "why the set badge isn't textTertiary")
-        let badge = SetTimelineRow.badgeText(isActive: false)
-        #expect(Contrast.ratio(badge, on: Theme.cardInner) >= 4.5, "a set's \"W\"/\"1\" badge")
-        #expect(Contrast.ratio(SetTimelineRow.badgeText(isActive: true), on: Theme.textPrimary) >= 4.5, "the active one")
+        for (name, badge) in [("set", SetTimelineRow.badgeText(isActive: false)),
+                              ("active", SetTimelineRow.badgeText(isActive: true)),
+                              ("done", SetTimelineRow.badgeText(isActive: false, done: true)),
+                              ("warm-up", SetTimelineRow.badgeText(isActive: false, warmup: true))] {
+            #expect(Contrast.ratio(badge, on: Theme.cardInner) >= 4.5, "a \(name) set's \"W\"/\"1\" badge")
+        }
     }
 
     /// The Log's week strip sits on a card: a trained day's tile is the coral at 85 % under a black label, a day with

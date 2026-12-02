@@ -21,11 +21,11 @@ struct RestBar: View {
         // "Rest timer, 1 minute 45 seconds remaining". It is a sibling of the buttons, never their ancestor (on this
         // SDK a container's identifier overrides its identified descendants' own identifiers).
         HStack(spacing: 10) {
-            circleButton(system: "minus", label: "Subtract 15 seconds", identifier: "logging.rest.minus", action: onMinus)
+            circleButton(system: "minus", label: "Odštej 15 sekund", identifier: "logging.rest.minus", action: onMinus)
             VStack(spacing: 0) {
                 // At accessibility sizes "RESTING" doesn't fit the middle column on one line; "REST" does.
                 ViewThatFits(in: .horizontal) {
-                    ForEach(["RESTING", "REST"], id: \.self) { word in
+                    ForEach(["ODMOR"], id: \.self) { word in
                         Text(word).font(.caption2.weight(.bold)).kerning(0.8).fixedSize()
                     }
                 }
@@ -34,14 +34,14 @@ struct RestBar: View {
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Rest timer")
+            .accessibilityLabel("Odmor")
             .accessibilityValue(RestAccessibilityText.value(remaining: remaining))
             .accessibilityAddTraits(.updatesFrequently)
             .accessibilityIdentifier("logging.rest")
-            circleButton(system: "plus", label: "Add 15 seconds", identifier: "logging.rest.plus", action: onPlus)
-            Button(action: onSkip) { Text("Skip").fixedSize() }
+            circleButton(system: "plus", label: "Dodaj 15 sekund", identifier: "logging.rest.plus", action: onPlus)
+            Button(action: onSkip) { Text("Preskoči").fixedSize() }
                 .prominentGlass()
-                .accessibilityLabel("Skip rest")
+                .accessibilityLabel("Preskoči odmor")
                 .accessibilityIdentifier("logging.rest.skip")
         }
         .padding(.horizontal, 12)

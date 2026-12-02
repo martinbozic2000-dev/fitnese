@@ -46,7 +46,7 @@ struct WorkoutLogBar: View {
     }
 
     private var logAllButton: some View {
-        SecondaryGlassButton(title: "Log All Sets", identifier: "logging.logAll", minHeight: 56) {
+        SecondaryGlassButton(title: "Vse serije", identifier: "logging.logAll", minHeight: 56) {
             commit()
             session.logAllSets(entryId: entryId)
         }
@@ -55,12 +55,12 @@ struct WorkoutLogBar: View {
     private var primaryButton: some View {
         if sets.allSatisfy(\.done) {
             let nextId = session.workout.nextEntryToDo(after: entryId)
-            return PrimaryGlassButton(title: nextId == nil ? "Finish" : "Next exercise",
+            return PrimaryGlassButton(title: nextId == nil ? "Končaj" : "Naslednja vaja",
                                       identifier: nextId == nil ? "workout.finish" : "logging.next") {
                 if let nextId { open(nextId) } else { finish() }
             }
         }
-        return PrimaryGlassButton(title: "Log Set", identifier: "logging.logSet", action: logActive)
+        return PrimaryGlassButton(title: "Potrdi serijo", identifier: "logging.logSet", action: logActive)
     }
 
     /// Logs the next undone set of the entry this screen shows (never the session's advancing

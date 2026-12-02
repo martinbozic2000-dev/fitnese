@@ -83,6 +83,17 @@ enum SetFieldFormat {
         }
     }
 
+    /// The set table's column header ("Pon.", "kg").
+    static func shortLabel(_ field: SetField, unit: WeightUnit) -> String {
+        switch field {
+        case .reps: "Pon."
+        case .weight: unit.rawValue
+        case .sec: "Sek."
+        case .minutes: "Min"
+        case .distance: distanceUnit(unit)
+        }
+    }
+
     static func isDecimal(_ field: SetField) -> Bool {
         switch field {
         case .reps, .sec: false

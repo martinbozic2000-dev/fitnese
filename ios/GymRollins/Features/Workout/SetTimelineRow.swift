@@ -2,10 +2,46 @@ import GymCore
 import SwiftUI
 import UIKit
 
-/// One row in the logging timeline: a hexagon badge (warm-up "W", working index, or a done check)
-/// and two editable boxes whose kind depends on the exercise mode (reps/weight, seconds/weight, or
-/// minutes/distance). The active set gets floating labels and, for barbell and sled exercises, a
-/// "Bar + Plates" / "Sled + Plates" caption under the weight.
+/// The set table's column widths (header and rows share them): set badge, rest, the two value boxes (flexible), ✓.
+enum SetTableLayout {
+    static let badge: CGFloat = 40
+    static let rest: CGFloat = 54
+    static let check: CGFloat = 48
+    static let spacing: CGFloat = 6
+    static let rowHeight: CGFloat = 48
+}
+
+/// The set table's header: "Serija | Odmor | Pon. | kg | ✓" (the value columns follow the exercise mode).
+struct SetTableHeader: View {
+    let mode: ExerciseMode
+    let unit: WeightUnit
+    /// The rest column (hidden at accessibility text sizes).
+    let showsRest: Bool
+    /// The ✓ column (workout only).
+    let showsCheck: Bool
+
+    var body: some View {
+        HStack(spacing: SetTableLayout.spacing) {
+            Text("Serija").frame(width: SetTableLayout.badge)
+            if showsRest { Text("Odmor").frame(width: SetTableLayout.rest) }
+            ForEach(SetFieldFormat.fields(for: mode, setId: UUID()), id: \.self) { field in
+                Text(SetFieldFormat.shortLabel(field, unit: unit)).frame(maxWidth: .infinity)
+            }
+            if showsCheck {
+                Image(systemName: "checkmark").frame(width: SetTableLayout.check)
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Theme.textSecondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One row of the set table: the set badge (warm-up "W" or its working number), the rest after it, two editable boxes
+/// whose kind depends on the exercise mode (reps/weight, seconds/weight, or minutes/distance), and ✓ (logs the active
+/// set; green on a done one). The active set's row is highlighted.
 ///
 /// Stateless on purpose: the text shown in each box and keyboard focus are owned by the logging
 /// screen (`text(for:)` returns a binding to its edit in progress, `SetEdit`; `focus` is its single
@@ -24,30 +60,48 @@ struct SetTimelineRow: View {
     let platesCaption: String?
     let text: (SetField) -> Binding<String>
     var focus: FocusState<SetField?>.Binding
-    /// Today's plan before the workout (no done / current status).
+    /// Today's plan before the workout (no done / current status, no ✓ column).
     var isPlanned = false
+    /// The rest after this set ("3:00"), nil hides the column; warm-ups show "–".
+    var restLabel: String?
+    var onRestTap: (() -> Void)?
+    /// Logs this set (the active set of a running workout only).
+    var onLog: (() -> Void)?
     /// Long-press menu on the badge (and VoiceOver actions), and swiping the boxes left: nil hides the item and
     /// turns the swipe off.
     var onRemove: (() -> Void)?
     var onToggleWarmup: (() -> Void)?
     /// Any change closes the row's open Delete button (the screen scrolled, or a box took focus).
     var swipeCloser = 0
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            hexBadge
-            // At accessibility text sizes two boxes side by side can't fit the scaled numbers, so they stack.
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-            layout {
-                ForEach(SetFieldFormat.fields(for: mode, setId: set.id), id: \.self) { field in
-                    box(field)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: SetTableLayout.spacing) {
+                badge
+                if let restLabel { restCell(restLabel) }
+                HStack(spacing: SetTableLayout.spacing) {
+                    ForEach(SetFieldFormat.fields(for: mode, setId: set.id), id: \.self) { field in
+                        box(field)
+                    }
                 }
+                .swipeToDelete(identifier: "logging.set.\(index).delete", closing: swipeCloser, onDelete: onRemove)
+                if !isPlanned { checkCell }
             }
-            // Only the boxes narrow for the Delete button; the badge and the timeline stay put.
-            .swipeToDelete(identifier: "logging.set.\(index).delete", closing: swipeCloser, onDelete: onRemove)
+            if let caption {
+                Text(caption)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, isPlanned ? 0 : SetTableLayout.check + SetTableLayout.spacing)
+            }
         }
+        .padding(isActive ? 6 : 0)
+        .background {
+            if isActive {
+                RoundedRectangle(cornerRadius: 14).fill(Theme.accent.opacity(0.12))
+            }
+        }
+        .padding(.horizontal, isActive ? -6 : 0)
     }
 
     private var summary: String {
@@ -55,99 +109,125 @@ struct SetTimelineRow: View {
                                       isPlanned: isPlanned)
     }
 
-    private var warmupToggleTitle: String { self.set.warmup ? "Make Working Set" : "Make Warm-up Set" }
+    private var warmupToggleTitle: String { self.set.warmup ? "Delovna serija" : "Ogrevalna serija" }
 
     private var ordinalName: String {
         switch ordinal {
-        case .warmup(let n): "warm-up set \(n)"
-        case .working(let n): "set \(n)"
+        case .warmup(let n): "ogrevalna serija \(n)"
+        case .working(let n): "serija \(n)"
         }
     }
 
-    /// The badge glyph ("W", "1", a check) is hidden from VoiceOver; its slot carries the row's spoken summary
-    /// ("Set 1, 8 reps, 140 pounds, done"), read before the row's editable boxes.
-    private var hexBadge: some View {
-        ZStack {
-            HexagonShape().fill(badgeFill)
-            if set.done && !isActive {
-                Image(systemName: "checkmark").font(.system(size: 11, weight: .black)).foregroundStyle(Theme.success)
-            } else {
-                Text(ordinal.workingPosition.map(String.init) ?? "W")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Self.badgeText(isActive: isActive))
-            }
-        }
-        .frame(width: 28, height: 26)
-        .accessibilityHidden(true)
-        .overlay {
-            Color.clear
-                .accessibilityElement()
-                .accessibilityLabel(summary)
-                .accessibilityIdentifier("logging.set.\(index).summary")
-                .accessibilityActions {
-                    if let onToggleWarmup { Button(warmupToggleTitle, action: onToggleWarmup) }
-                    if let onRemove { Button("Remove Set", action: onRemove) }
-                }
-        }
-        .contentShape(.rect)
-        .contextMenu {
-            if let onToggleWarmup {
-                Button(warmupToggleTitle, systemImage: "flame", action: onToggleWarmup)
-                    .accessibilityIdentifier("logging.set.warmupToggle")
-            }
-            if let onRemove {
-                Button("Remove Set", systemImage: "trash", role: .destructive, action: onRemove)
-                    .accessibilityIdentifier("logging.set.remove")
-            }
-        }
-        .padding(.top, isActive ? 8 : 6)
-    }
-
-    private var badgeFill: Color {
-        if isActive { return Theme.textPrimary }
-        if set.done { return Theme.successFill }
-        return Theme.cardInner
-    }
-
-    /// The badge's "W" / "1": dark on the active set's white hexagon, else secondary on `cardInner` (`badgeFill`):
-    /// 5.1:1, where system gray (`textTertiary`) is only 4.3:1.
-    static func badgeText(isActive: Bool) -> Color { isActive ? Theme.background : Theme.textSecondary }
-
-    private func caption(_ field: SetField) -> String? {
-        guard case .weight = field, isActive else { return nil }
+    private var caption: String? {
+        guard isActive, mode == .reps || mode == .time else { return nil }
         if let platesCaption { return platesCaption }
-        return set.multiplier == 2 ? "Per Arm" : nil
+        return set.multiplier == 2 ? "Na roko" : nil
+    }
+
+    /// "W" / "1" / "2"…: the warm-up mark in the record color, the active set's number in the accent. The badge's
+    /// slot carries the row's spoken summary ("Set 1, 8 reps, 140 pounds, done"), read before the editable boxes.
+    private var badge: some View {
+        Text(ordinal.workingPosition.map(String.init) ?? "W")
+            .font(Theme.number(17, heavy: true))
+            .foregroundStyle(Self.badgeText(isActive: isActive, warmup: set.warmup, done: set.done))
+            .frame(width: SetTableLayout.badge, height: SetTableLayout.rowHeight)
+            .background(isActive ? Theme.accent.opacity(0.18) : Theme.cardInner, in: .rect(cornerRadius: 12))
+            .accessibilityHidden(true)
+            .overlay {
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel(summary)
+                    .accessibilityIdentifier("logging.set.\(index).summary")
+                    .accessibilityActions {
+                        if let onToggleWarmup { Button(warmupToggleTitle, action: onToggleWarmup) }
+                        if let onRemove { Button("Odstrani serijo", action: onRemove) }
+                    }
+            }
+            .contentShape(.rect)
+            .contextMenu {
+                if let onToggleWarmup {
+                    Button(warmupToggleTitle, systemImage: "flame", action: onToggleWarmup)
+                        .accessibilityIdentifier("logging.set.warmupToggle")
+                }
+                if let onRemove {
+                    Button("Odstrani serijo", systemImage: "trash", role: .destructive, action: onRemove)
+                        .accessibilityIdentifier("logging.set.remove")
+                }
+            }
+    }
+
+    /// The badge's "W" / "1": the warm-up mark in the record color, the active set's number in the accent, done ones
+    /// white, the rest secondary (system gray, `textTertiary`, is only 4.3:1 on `cardInner`).
+    static func badgeText(isActive: Bool, warmup: Bool = false, done: Bool = false) -> Color {
+        if warmup { return Theme.record }
+        if isActive { return Theme.accent }
+        return done ? Theme.textPrimary : Theme.textSecondary
+    }
+
+    private func restCell(_ label: String) -> some View {
+        Button { onRestTap?() } label: {
+            Text(set.warmup ? "–" : label)
+                .font(Theme.number(15))
+                .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
+                .frame(width: SetTableLayout.rest, height: SetTableLayout.rowHeight)
+                .background(Theme.cardInner, in: .rect(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .disabled(onRestTap == nil || set.warmup)
+        .accessibilityLabel(set.warmup ? "Brez odmora" : "Odmor \(label)")
+        .accessibilityIdentifier("logging.set.\(index).rest")
+    }
+
+    @ViewBuilder
+    private var checkCell: some View {
+        if set.done {
+            Image(systemName: "checkmark")
+                .font(.system(size: 17, weight: .black))
+                .foregroundStyle(Theme.success)
+                .frame(width: SetTableLayout.check, height: SetTableLayout.rowHeight)
+                .background(Theme.successFill, in: .rect(cornerRadius: 12))
+                .accessibilityLabel("Opravljeno")
+                .accessibilityIdentifier("logging.set.\(index).done")
+        } else if let onLog {
+            Button(action: onLog) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 17, weight: .black))
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: SetTableLayout.check, height: SetTableLayout.rowHeight)
+                    .background(Theme.primaryFill, in: .rect(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Potrdi \(ordinalName)")
+            .accessibilityIdentifier("logging.set.\(index).log")
+        } else {
+            Image(systemName: "checkmark")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(Theme.textTertiary)
+                .frame(width: SetTableLayout.check, height: SetTableLayout.rowHeight)
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.divider, lineWidth: 1) }
+                .accessibilityHidden(true)
+        }
     }
 
     private func box(_ field: SetField) -> some View {
         let label = SetFieldFormat.label(field, warmup: set.warmup, unit: unit)
-        return VStack(alignment: .leading, spacing: 4) {
-            if isActive {
-                Text(label).font(.caption2.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                    .accessibilityHidden(true) // the field's own label says it
+        return TextField(label, text: text(field))
+            .keyboardType(SetFieldFormat.isDecimal(field) ? .decimalPad : .numberPad)
+            .multilineTextAlignment(.center)
+            .font(Theme.number(20, heavy: isActive))
+            .foregroundStyle(!isActive && set.done ? Theme.textSecondary : Theme.textPrimary)
+            .padding(.horizontal, 4)
+            // Minimum (not fixed) heights so scaled text never clips.
+            .frame(maxWidth: .infinity, minHeight: SetTableLayout.rowHeight)
+            .background(isActive ? Theme.background : Theme.cardInner, in: .rect(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(isActive ? Theme.accent : Color.clear, lineWidth: isActive ? 1.5 : 0)
             }
-            TextField(label, text: text(field))
-                .keyboardType(SetFieldFormat.isDecimal(field) ? .decimalPad : .numberPad)
-                .multilineTextAlignment(.center)
-                .font(Theme.number(isActive ? 28 : 20, heavy: isActive))
-                .foregroundStyle(!isActive && set.done ? Theme.textTertiary : Theme.textPrimary)
-                .padding(.horizontal, 6)
-                // Minimum (not fixed) heights so scaled text never clips.
-                .frame(maxWidth: .infinity, minHeight: isActive ? 58 : Theme.minTapSize)
-                .background(isActive ? Color.clear : Theme.cardInner.opacity(0.6), in: .rect(cornerRadius: 12))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(isActive ? Theme.textPrimary : Theme.divider, lineWidth: isActive ? 1.5 : 1)
-                }
-                .swipeToDeleteTarget() // the Delete button is one box tall, level with the boxes
-                .focused(focus, equals: field)
-                .accessibilityLabel("\(label), \(ordinalName)")
-                .accessibilityIdentifier("logging.set.\(index).\(field.identifierSuffix)")
-            if let caption = caption(field) {
-                Text(caption).font(.caption2).foregroundStyle(Theme.textTertiary)
-            }
-        }
-        .frame(maxWidth: .infinity)
+            .swipeToDeleteTarget() // the Delete button is one box tall, level with the boxes
+            .focused(focus, equals: field)
+            .accessibilityLabel("\(label), \(ordinalName)")
+            .accessibilityIdentifier("logging.set.\(index).\(field.identifierSuffix)")
     }
 }
 

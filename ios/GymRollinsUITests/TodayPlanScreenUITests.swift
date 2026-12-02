@@ -64,7 +64,7 @@ final class TodayPlanScreenUITests: XCTestCase {
         app.buttons["logging.addSet"].tap()
         XCTAssertTrue(field(app, 5, "weight").waitForExistence(timeout: 5), "a fourth working set")
         setRest(app, "2:30")
-        XCTAssertTrue(app.buttons["logging.chip.rest"].label.contains("2:30 rest"), app.buttons["logging.chip.rest"].label)
+        XCTAssertTrue(app.buttons["logging.chip.rest"].label.contains("2:30"), app.buttons["logging.chip.rest"].label)
         XCTAssertTrue(app.descendants(matching: .any)["logging.edited"].exists, "the hero says Edited")
         screenshot(app, "3-plan-edited")
 
@@ -90,7 +90,7 @@ final class TodayPlanScreenUITests: XCTestCase {
         XCTAssertEqual(field(app, 3, "weight").value as? String, "150", "edits survive a relaunch the same day")
         XCTAssertEqual(field(app, 3, "reps").value as? String, "7")
         XCTAssertTrue(field(app, 5, "weight").exists)
-        XCTAssertTrue(app.buttons["logging.chip.rest"].label.contains("2:30 rest"))
+        XCTAssertTrue(app.buttons["logging.chip.rest"].label.contains("2:30"))
 
         app.buttons["logging.startWorkout"].tapCenter()
         XCTAssertTrue(app.descendants(matching: .any)["logging.clock"].waitForExistence(timeout: 10),
@@ -99,7 +99,7 @@ final class TodayPlanScreenUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["logging.title"].label.contains("Bench"), app.staticTexts["logging.title"].label)
         XCTAssertEqual(field(app, 3, "weight").value as? String, "150")
         XCTAssertEqual(field(app, 3, "reps").value as? String, "7")
-        XCTAssertTrue(app.buttons["logging.chip.rest"].label.contains("2:30 rest"))
+        XCTAssertTrue(app.buttons["logging.chip.rest"].label.contains("2:30"))
         screenshot(app, "5-workout-started")
 
         app.buttons["logging.close"].tap() // back to the workout overview

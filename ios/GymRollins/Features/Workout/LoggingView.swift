@@ -1,11 +1,12 @@
 import GymCore
 import SwiftUI
 
-/// The exercise screen: hero header, chip row (rest/history/plates/swap), progression hint, set timeline ("Reps left?"
-/// under the set just logged), and a floating bottom bar. The same screen serves a running workout (Log All Sets + Log
-/// Set, replaced by the rest bar while resting) and the day's plan on Today before it starts ("plan mode": one Start
-/// Workout button on today, no clock, `···` is Today's exercise menu). What it shows and edits goes through
-/// `ExerciseScreenModel`.
+/// The exercise screen: top bar (back, options, clock, Finish), a strip of the workout's exercises, the exercise card
+/// (thumbnail, name, target, the set table "Serija | Odmor | Pon. | kg | ✓" with "Koliko še v rezervi?" under the set
+/// just logged, Add Set with rest / plates / history / swap, and last time's numbers), the other exercises collapsed,
+/// and a floating bottom bar. The same screen serves a running workout (Log All Sets + Log Set, replaced by the rest
+/// bar while resting) and the day's plan on Today before it starts ("plan mode": one Start Workout button on today, no
+/// clock or ✓, `···` is Today's exercise menu). What it shows and edits goes through `ExerciseScreenModel`.
 struct LoggingView: View {
     let model: ExerciseScreenModel
     /// Workout mode: finishes the workout (last exercise done).
@@ -18,6 +19,7 @@ struct LoggingView: View {
     var canStart = true
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showOptions = false
     @State private var showRestSettings = false
@@ -45,20 +47,18 @@ struct LoggingView: View {
             if let sets = model.sets, let exerciseId = model.exerciseId {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            hero(exerciseId)
-                            VStack(alignment: .leading, spacing: 12) {
-                                if let menuError {
-                                    Text(menuError).font(.footnote).foregroundStyle(Theme.destructive)
-                                }
-                                chipRow
-                                progressionHint(sets)
-                                setsSection(sets)
+                        VStack(alignment: .leading, spacing: 12) {
+                            topBar
+                            progressStrip
+                            if let menuError {
+                                Text(menuError).font(.footnote).foregroundStyle(Theme.destructive)
                             }
-                            .padding(.top, 14)
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 120)
+                            exerciseCard(exerciseId, sets: sets)
+                            otherExercises
                         }
+                        .padding(.top, 4)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 120)
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .onScrollPhaseChange { _, phase in
@@ -130,80 +130,171 @@ struct LoggingView: View {
         }
     }
 
-    // MARK: Hero
+    // MARK: Top bar
 
-    private func hero(_ exerciseId: String) -> some View {
+    /// Back and options on the left, the clock (or "Edited") in the middle, Finish on the right.
+    private var topBar: some View {
         ZStack {
-            Theme.cardInner
-            // The AI badge sits on the right under the options button, clear of the clock and the title.
-            ExercisePhotoView(exercise: exercise, iconSize: 120, aiBadgeAlignment: .topTrailing,
-                              aiBadgePadding: EdgeInsets(top: 104, leading: 0, bottom: 0, trailing: 20))
-            // Decorative: taps fall through to the photo's tap-to-flip.
-            LinearGradient(colors: [.clear, Theme.background.opacity(0.9)], startPoint: .center, endPoint: .bottom)
-                .allowsHitTesting(false)
-            VStack {
-                HStack(alignment: .top, spacing: 8) {
-                    closeButton
-                    heroStatus
-                    Spacer()
-                    optionsButton
-                }
+            HStack(spacing: 8) {
+                closeButton
+                optionsButton
                 Spacer()
-                HStack(alignment: .bottom) {
+                finishButton
+            }
+            heroStatus
+        }
+        .frame(minHeight: Theme.minTapSize)
+    }
+
+    @ViewBuilder
+    private var finishButton: some View {
+        if case .workout = model {
+            Button {
+                commitAll()
+                focus = nil
+                finish()
+            } label: {
+                Text("Končaj")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: Theme.minTapSize)
+                    .background(Theme.primaryFill, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("logging.finish")
+        }
+    }
+
+    /// One segment per exercise: done green, this one in the accent, the rest grey.
+    @ViewBuilder
+    private var progressStrip: some View {
+        if case .workout(let session, let entryId) = model, session.workout.entries.count > 1 {
+            HStack(spacing: 5) {
+                ForEach(session.workout.entries) { entry in
+                    Capsule()
+                        .fill(stripColor(entry, current: entryId))
+                        .frame(height: 4)
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel(progressText(session.workout.entries))
+            .accessibilityIdentifier("logging.progress")
+        }
+    }
+
+    private func stripColor(_ entry: WorkoutEntry, current: UUID) -> Color {
+        if !entry.sets.isEmpty && entry.sets.allSatisfy(\.done) { return Theme.success }
+        return entry.id == current ? Theme.accent : Theme.cardInner
+    }
+
+    private func progressText(_ entries: [WorkoutEntry]) -> String {
+        let done = entries.filter { !$0.sets.isEmpty && $0.sets.allSatisfy(\.done) }.count
+        return "Opravljenih \(done) od \(entries.count) vaj"
+    }
+
+    // MARK: Exercise card
+
+    private func exerciseCard(_ exerciseId: String, sets: [WorkoutSet]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                howToButton(exerciseId)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(DisplayName.of(exercise?.name ?? exerciseId))
-                        .font(Theme.display(34))
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.7)
-                        .padding(.trailing, 4) // room for the italic face's overhang (audit: text clipped)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .font(.title3.weight(.bold))
                         .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("logging.title")
-                    Spacer(minLength: 8)
-                    howToButton(exerciseId)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 54)
-            .padding(.bottom, 22)
-        }
-        .frame(minHeight: 260)
-        .clipped()
-        .ignoresSafeArea(edges: .top)
-    }
-
-    // MARK: Chips + hint
-
-    /// One line that scrolls sideways, edge to edge (it reaches past the screen's side padding so a cut-off chip
-    /// shows there's more), to keep the set list high on the screen.
-    private var chipRow: some View {
-        ScrollView(.horizontal) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    chip(title: "\(DurationFormatter.clock(model.restSeconds)) rest", icon: "timer",
-                        identifier: "logging.chip.rest") { showRestSettings = true }
-                    chip(title: "History", icon: "chart.bar", identifier: "logging.chip.history") { showHistory = true }
-                    chip(title: "Plate Calculator", icon: "square.grid.3x3", identifier: "logging.chip.plates") {
-                        showPlates = true
-                    }
-                    chip(title: "Swap", icon: "arrow.left.arrow.right", identifier: "logging.chip.swap") {
-                        showSwap = true
+                    if let target = targetLine(sets) {
+                        Text(target).font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
                 }
+                Spacer(minLength: 0)
             }
+            setsSection(sets)
+            actionsRow
+            progressionHint(sets)
         }
-        .scrollIndicators(.hidden)
-        .contentMargins(.horizontal, Self.sidePadding, for: .scrollContent)
-        .padding(.horizontal, -Self.sidePadding)
+        .padding(12)
+        .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
     }
 
-    /// The screen content's side padding, which the chip row scrolls under.
-    private static let sidePadding: CGFloat = 20
+    /// "3 × 8 · 100 kg": today's working sets.
+    private func targetLine(_ sets: [WorkoutSet]) -> String? {
+        let working = sets.filter { !$0.warmup }
+        guard let first = working.first else { return nil }
+        let mode = SetFieldFormat.mode(exercise: exercise, sets: sets)
+        switch mode {
+        case .reps:
+            let load = WeightFormatter.format(kg: first.weightKg, lb: first.weightLb, unit: env.profile.unit,
+                                              includeSecondary: false)
+            return "\(working.count) \u{00D7} \(first.reps) \u{00B7} \(load)"
+        case .time:
+            return "\(working.count) \u{00D7} \(first.sec ?? 0) s"
+        case .cardio:
+            return working.count == 1 ? "1 serija" : "\(working.count) serije"
+        }
+    }
 
-    private func chip(title: String, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Label(title, systemImage: icon).font(.footnote.weight(.semibold)) }
-            .buttonStyle(HitAreaButtonStyle())
-            .glassCapsule()
-            .accessibilityIdentifier(identifier)
+    /// Thumbnail of the exercise: opens its details (how to do it).
+    private func howToButton(_ exerciseId: String) -> some View {
+        Button { detailExercise = exerciseId } label: {
+            ExerciseThumbnail(exercise: exercise, size: 64, showsMuscles: false)
+                .clipShape(.rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Kako izvesti vajo")
+        .accessibilityIdentifier("logging.howto")
+    }
+
+    // MARK: Actions + hint
+
+    /// Add Set, then rest, plates, history and swap.
+    private var actionsRow: some View {
+        HStack(spacing: 8) {
+            addSetButton
+            iconButton("timer", label: "Odmor \(DurationFormatter.clock(model.restSeconds))",
+                       identifier: "logging.chip.rest") { showRestSettings = true }
+            iconButton("square.grid.3x3", label: "Kalkulator plošč", identifier: "logging.chip.plates") {
+                showPlates = true
+            }
+            iconButton("chart.bar", label: "Zgodovina", identifier: "logging.chip.history") { showHistory = true }
+            iconButton("arrow.left.arrow.right", label: "Zamenjaj vajo", identifier: "logging.chip.swap") {
+                showSwap = true
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private func iconButton(_ icon: String, label: String, identifier: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: Theme.minTapSize, height: Theme.minTapSize)
+                .background(Theme.cardInner, in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private var addSetButton: some View {
+        Button {
+            editSets { model.addSet() }
+        } label: {
+            Label("Dodaj serijo", systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: Theme.minTapSize)
+                .background(Theme.cardInner, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .disabled(!model.canAddSet)
+        .accessibilityIdentifier("logging.addSet")
     }
 
     @ViewBuilder
@@ -215,23 +306,22 @@ struct LoggingView: View {
             let lastLoad = WeightFormatter.format(kg: last.weightKg, lb: last.weightLb, unit: unit, includeSecondary: false)
             let todayLoad = WeightFormatter.format(kg: working.weightKg, lb: working.weightLb, unit: unit,
                                                    includeSecondary: false)
-            Text("Last time \(lastCount) \u{00D7} \(lastReps) @ \(lastLoad). Today \(todayLoad) \u{00D7} \(working.reps).")
+            Text("Zadnjič \(lastCount) \u{00D7} \(lastReps) @ \(lastLoad). Danes \(todayLoad) \u{00D7} \(working.reps).")
                 .font(.caption)
-                .foregroundStyle(Theme.success.opacity(0.9))
+                .foregroundStyle(Theme.success)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(Theme.card, in: .rect(cornerRadius: 14))
+                .padding(.horizontal, 4)
                 .accessibilityIdentifier("logging.hint")
         }
     }
 
-    // MARK: Set timeline
+    // MARK: Set table
 
     /// What the weight is made of, under the active set's weight: a bar or a sled, plus plates.
     private var platesCaption: String? {
         guard let exercise else { return nil }
-        if exercise.isBarbellLoaded { return "Bar + Plates" }
-        return exercise.isSledLoaded ? "Sled + Plates" : nil
+        if exercise.isBarbellLoaded { return "Drog + plošče" }
+        return exercise.isSledLoaded ? "Sani + plošče" : nil
     }
 
     /// The empty sled the plate calculator loads, for a sled exercise.
@@ -245,51 +335,106 @@ struct LoggingView: View {
         let mode = SetFieldFormat.mode(exercise: exercise, sets: sets)
         let activeId = activeSet(sets)?.id
         let ordinals = SetOrdinal.ordinals(for: sets)
-        return ZStack(alignment: .topLeading) {
-            Rectangle()
-                .fill(Color.white.opacity(0.14))
-                .frame(width: 2)
-                .padding(.leading, 13)
-                .padding(.vertical, 13)
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(sets.enumerated()), id: \.element.id) { offset, set in
-                    let remove: (() -> Void)? = model.canRemoveSet(set) ? { editSets { model.removeSet(set) } } : nil
-                    SetTimelineRow(set: set, index: offset, ordinal: ordinals[offset], isActive: set.id == activeId,
-                                  mode: mode, unit: unit, platesCaption: platesCaption,
-                                  text: { draftBinding($0, set: set) }, focus: $focus, isPlanned: model.isPlan,
-                                  onRemove: remove,
-                                  onToggleWarmup: model.canToggleWarmup ? { editSets { model.toggleWarmup(set) } } : nil,
-                                  swipeCloser: swipeCloser)
-                        .id(set.id)
-                    if set.id == model.effortPromptSetId(mode: mode) { // optional rating of the set just logged; the rest keeps running
-                        SetEffortRow(rir: set.rir) { model.rateSet(set, tapping: $0) }.padding(.leading, 40)
-                    }
+        let showsRest = !dynamicTypeSize.isAccessibilitySize
+        let restLabel = showsRest ? DurationFormatter.clock(model.restSeconds) : nil
+        return VStack(alignment: .leading, spacing: 8) {
+            SetTableHeader(mode: mode, unit: unit, showsRest: showsRest, showsCheck: !model.isPlan)
+            ForEach(Array(sets.enumerated()), id: \.element.id) { offset, set in
+                let remove: (() -> Void)? = model.canRemoveSet(set) ? { editSets { model.removeSet(set) } } : nil
+                let log: (() -> Void)? = (set.id == activeId && !model.isPlan) ? { logActiveSet() } : nil
+                SetTimelineRow(set: set, index: offset, ordinal: ordinals[offset], isActive: set.id == activeId,
+                              mode: mode, unit: unit, platesCaption: platesCaption,
+                              text: { draftBinding($0, set: set) }, focus: $focus, isPlanned: model.isPlan,
+                              restLabel: restLabel, onRestTap: { showRestSettings = true }, onLog: log,
+                              onRemove: remove,
+                              onToggleWarmup: model.canToggleWarmup ? { editSets { model.toggleWarmup(set) } } : nil,
+                              swipeCloser: swipeCloser)
+                    .id(set.id)
+                if set.id == model.effortPromptSetId(mode: mode) { // optional rating of the set just logged; the rest keeps running
+                    SetEffortRow(rir: set.rir) { model.rateSet(set, tapping: $0) }
                 }
-                addSetButton
             }
         }
-    }
-
-    private var addSetButton: some View {
-        Button {
-            editSets { model.addSet() }
-        } label: {
-            HStack(spacing: 10) {
-                ZStack {
-                    HexagonShape().fill(Theme.accent.opacity(0.35))
-                    Image(systemName: "plus").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
-                }
-                .frame(width: 28, height: 26)
-                Text("Add Set").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(!model.canAddSet)
-        .padding(.top, 4)
-        .accessibilityIdentifier("logging.addSet")
     }
 
     private func activeSet(_ sets: [WorkoutSet]) -> WorkoutSet? { sets.first { !$0.done } }
+
+    /// ✓ on the active row: logs the next undone set of the exercise this screen shows, with its committed values.
+    private func logActiveSet() {
+        guard case .workout(let session, let entryId) = model else { return }
+        commitAll()
+        focus = nil
+        guard let active = session.entry(entryId)?.sets.first(where: { !$0.done }) else { return }
+        session.logNextSet(entryId: entryId, weight: active.weight, reps: active.reps, sec: active.sec)
+    }
+
+    // MARK: Other exercises
+
+    /// The workout's other exercises, collapsed: a dash per working set (green once done). A tap opens one.
+    @ViewBuilder
+    private var otherExercises: some View {
+        if case .workout(let session, let entryId) = model {
+            let others = session.workout.entries.filter { $0.id != entryId }
+            if !others.isEmpty {
+                Text("Ostale vaje")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.top, 4)
+                ForEach(others) { entry in otherExerciseCard(entry) }
+            }
+        }
+    }
+
+    private func otherExerciseCard(_ entry: WorkoutEntry) -> some View {
+        let working = entry.sets.filter { !$0.warmup }
+        let allDone = !entry.sets.isEmpty && entry.sets.allSatisfy(\.done)
+        let item = env.library.exercise(entry.exerciseId)
+        return Button {
+            commitAll()
+            focus = nil
+            openEntry(entry.id)
+        } label: {
+            HStack(spacing: 12) {
+                ExerciseThumbnail(exercise: item, size: 52, showsMuscles: false)
+                    .clipShape(.rect(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(DisplayName.of(item?.name ?? entry.exerciseId))
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .multilineTextAlignment(.leading)
+                    HStack(spacing: 5) {
+                        ForEach(working) { set in
+                            Capsule()
+                                .fill(set.done ? Theme.success : Theme.divider)
+                                .frame(width: 20, height: 5)
+                        }
+                        Text(otherSummary(working))
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .padding(.leading, 4)
+                    }
+                }
+                Spacer(minLength: 0)
+                if allDone {
+                    Image(systemName: "checkmark")
+                        .font(.caption.weight(.black))
+                        .foregroundStyle(Theme.success)
+                }
+            }
+            .padding(12)
+            .background(Theme.card, in: .rect(cornerRadius: 20))
+            .opacity(allDone ? 0.6 : 1)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("logging.other.\(entry.exerciseId)")
+    }
+
+    private func otherSummary(_ working: [WorkoutSet]) -> String {
+        guard let first = working.first else { return "" }
+        let load = WeightFormatter.format(kg: first.weightKg, lb: first.weightLb, unit: env.profile.unit,
+                                          includeSecondary: false)
+        return "\(working.count) \u{00D7} \(first.reps) \u{00B7} \(load)"
+    }
 }
 
 // MARK: - Hero controls
@@ -302,7 +447,7 @@ extension LoggingView {
         case .workout(let session, _): clockCapsule(session)
         case .plan:
             if model.isEdited {
-                Label("Edited", systemImage: "pencil")
+                Label("Urejeno", systemImage: "pencil")
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
                     .padding(.horizontal, 12)
@@ -333,7 +478,7 @@ extension LoggingView {
         case .workout:
             Button { showOptions = true } label: { Image(systemName: "ellipsis") }
                 .glassCircle()
-                .accessibilityLabel("More options")
+                .accessibilityLabel("Več možnosti")
                 .accessibilityIdentifier("logging.options")
         case .plan(let editor, let itemId):
             Menu {
@@ -349,7 +494,7 @@ extension LoggingView {
                 Image(systemName: "ellipsis")
             }
             .glassCircle()
-            .accessibilityLabel("More options")
+            .accessibilityLabel("Več možnosti")
             .accessibilityIdentifier("logging.options")
         }
     }
@@ -358,23 +503,8 @@ extension LoggingView {
     private var closeButton: some View {
         Button { dismiss() } label: { Image(systemName: "chevron.left") }
             .glassCircle()
-            .accessibilityLabel("Back")
+            .accessibilityLabel("Nazaj")
             .accessibilityIdentifier("logging.close")
-    }
-
-    /// Opens the details through this screen's own destination: a value link would be pushed onto the stack under
-    /// a screen that Today opened by state (plan mode), showing this screen again with How-To behind it.
-    private func howToButton(_ exerciseId: String) -> some View {
-        Button { detailExercise = exerciseId } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "play.fill").font(.caption2).accessibilityHidden(true)
-                Text("How-To")
-            }
-            .font(.footnote.weight(.bold))
-        }
-        .buttonStyle(HitAreaButtonStyle())
-        .glassCapsule()
-        .accessibilityIdentifier("logging.howto")
     }
 }
 
@@ -390,7 +520,7 @@ extension LoggingView {
             WorkoutLogBar(session: session, entryId: entryId, sets: sets, commit: commitAll, finish: finish,
                           open: openEntry)
         case .plan where canStart:
-            PrimaryGlassButton(title: "Start Workout", identifier: "logging.startWorkout") {
+            PrimaryGlassButton(title: "Začni trening", identifier: "logging.startWorkout") {
                 commitAll()
                 startWorkout(model.id)
             }

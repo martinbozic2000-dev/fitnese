@@ -7,10 +7,10 @@ enum SetEffortText {
 
     static func accessibilityLabel(_ choice: Int) -> String {
         switch choice {
-        case 0: "0 reps left, failure"
-        case 1: "1 rep left"
-        case SetEffort.choices.last: "\(choice) or more reps left"
-        default: "\(choice) reps left"
+        case 0: "0 v rezervi, odpoved"
+        case 1: "1 ponovitev v rezervi"
+        case SetEffort.choices.last: "\(choice) ali več v rezervi"
+        default: "\(choice) ponovitve v rezervi"
         }
     }
 }
@@ -42,7 +42,7 @@ struct SetEffortRow: View {
     }
 
     private var label: some View {
-        Text("Reps left?")
+        Text("Koliko še v rezervi?")
             .font(.caption.weight(.semibold))
             .foregroundStyle(Theme.textSecondary)
             .fixedSize()
