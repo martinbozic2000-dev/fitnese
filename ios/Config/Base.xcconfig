@@ -4,7 +4,8 @@
 // the LOCAL Worker (scripts/server-up.sh). A deployed Worker's https address goes in Local.xcconfig, once the owner
 // approves the deploy (docs/cloudflare-checklist.md). Sign-in, sync, gym photos, exercise photos and Claude's
 // connector address (<API_URL>/mcp) all use it.
-API_URL = http:/$()/127.0.0.1:8787
+// Fitnese has no server: an empty API_URL turns sync, sign-in and the Claude connector off (the app works offline).
+API_URL =
 
 // Own exercise photos (docs/media/README.md, "Hosting"): `bundle` = only photos bundled from Resources/OwnPhotos;
 // `storage` = photos in the API's public `exercise-photos` bucket first (<API_URL>/photos/exercises/, manifest-driven),
@@ -19,7 +20,8 @@ SHARE_LINK_HOST =
 // (TestFlight, the App Store) is com.gymrollins.app. The first builds, signed by another team and still installed on
 // the owner's phone, were com.rollins.gymrollins: a build that updates that install sets it in Local.xcconfig or on
 // the xcodebuild command line. The server takes both (APPLE_BUNDLE_IDS in server/wrangler.jsonc).
-APP_BUNDLE_ID = com.gymrollins.app
+// Fitnese: Martin's own App ID (Team ZCDWVSA935).
+APP_BUNDLE_ID = si.martinbozic.fitnese
 
 CODE_SIGN_STYLE = Automatic
 // Signing team: set it in Local.xcconfig (gitignored), e.g.

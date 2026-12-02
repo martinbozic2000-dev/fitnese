@@ -146,7 +146,7 @@ struct ClaudeConnectionView: View {
                      + "edit or delete it like any other.")
                     .accessibilityIdentifier("agents.logWorkoutsNote")
                 Text("With \u{201C}Apply changes without asking\u{201D} on, an agent's plan changes are applied the "
-                     + "next time GymRollins opens, without a review. Applied changes can be undone for 7 days.")
+                     + "next time Fitnese opens, without a review. Applied changes can be undone for 7 days.")
                     .accessibilityIdentifier("agents.autoApplyNote")
             }
         }
@@ -159,7 +159,7 @@ struct ClaudeConnectionView: View {
                 .accessibilityIdentifier("claude.disconnect")
             if disconnected {
                 Text("Every agent's access was revoked: none can read your data, propose changes or add workouts. "
-                     + "To remove the connector from an agent too, remove GymRollins from its connectors (in Claude: "
+                     + "To remove the connector from an agent too, remove Fitnese from its connectors (in Claude: "
                      + "Settings \u{2192} Connectors).")
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("claude.disconnected")

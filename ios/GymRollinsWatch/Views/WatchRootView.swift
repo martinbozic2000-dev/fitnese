@@ -24,7 +24,7 @@ struct IdleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("GymRollins").font(.headline).foregroundStyle(WatchTheme.accent)
+                Text("Fitnese").font(.headline).foregroundStyle(WatchTheme.accent)
                 if let today = app.workout.state?.today {
                     Text(today.title).font(.title3.weight(.semibold))
                     Button("Start today's workout") { app.workout.startToday() }

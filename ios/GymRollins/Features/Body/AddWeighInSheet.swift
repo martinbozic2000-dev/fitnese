@@ -95,7 +95,7 @@ struct AddWeighInSheet: View {
             } else if env.health.isEnabled {
                 Text("Apple Health isn't allowed to save weight").font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
-                Text("Allow Weight in Settings \u{2192} Health \u{2192} Data Access & Devices \u{2192} GymRollins.")
+                Text("Allow Weight in Settings \u{2192} Health \u{2192} Data Access & Devices \u{2192} Fitnese.")
                     .font(.caption).foregroundStyle(Theme.textTertiary)
             } else {
                 Text("Apple Health sync is off").font(.subheadline).foregroundStyle(Theme.textSecondary)

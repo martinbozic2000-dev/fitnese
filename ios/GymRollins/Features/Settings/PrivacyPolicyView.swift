@@ -9,7 +9,7 @@ struct PrivacyPolicyView: View {
             + "only if you turn on Add workouts.",
         "There are no ads and no third-party trackers. Your data is never sold or shared with advertisers.",
         "Location is asked for only to suggest the gym you're at. It is sent to Apple Maps for that search and "
-            + "isn't stored by GymRollins.",
+            + "isn't stored by Fitnese.",
         "Gym photos are cleaned on your iPhone first: location data is removed and any faces it finds are blurred. "
             + "\"This phone only\" photos stay on this iPhone. Synced ones go to your account, where only you can see "
             + "them. Shared ones are public: anyone can see them, with no account.",

@@ -39,7 +39,7 @@ final class Boot {
             liveActivity = nil
             watch = nil
             AppEnvironment.log.fault("Boot failed: \(error.localizedDescription, privacy: .public)")
-            state = .failed("Your data wasn't changed. Force-quit and reopen GymRollins. If it keeps happening, "
+            state = .failed("Your data wasn't changed. Force-quit and reopen Fitnese. If it keeps happening, "
                 + "restart your iPhone and contact support.")
         }
     }

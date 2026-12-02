@@ -11,7 +11,7 @@ enum ImportSourceHelp {
     static func text(for source: ImportSource?) -> String {
         switch source {
         case nil:
-            "Pick the app, or let GymRollins recognize a Fitbod, Strong, Hevy or FitNotes export from its header."
+            "Pick the app, or let Fitnese recognize a Fitbod, Strong, Hevy or FitNotes export from its header."
         case .fitbod?:
             "In Fitbod: Settings \u{2192} Export workout data, then save the CSV to Files."
         case .strong?:

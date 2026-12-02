@@ -74,20 +74,20 @@ import Testing
         server.listed = .failure(URLError(.notConnectedToInternet))
         await model.load(server.calls)
         #expect(model.statusText
-            == "Couldn't reach GymRollins to list your agents. Check your connection and try again.")
+            == "Couldn't reach Fitnese to list your agents. Check your connection and try again.")
         server.listed = .failure(ApiError(status: 403, code: "forbidden", message: "No."))
         await model.load(server.calls)
         #expect(model.statusText == "Couldn't load your agents. Try again.")
         server.listed = .failure(SyncUnavailableError()) // signed out: no session to ask with
         await model.load(server.calls)
-        #expect(model.statusText == "Sign in to GymRollins to see your agents.")
+        #expect(model.statusText == "Sign in to Fitnese to see your agents.")
         server.listed = .failure(URLError(.timedOut))
         await model.load(server.calls)
         #expect(model.statusText
-            == "Couldn't reach GymRollins to list your agents. Check your connection and try again.")
+            == "Couldn't reach Fitnese to list your agents. Check your connection and try again.")
         server.listed = .failure(ApiError(status: 401, code: "signed_out", message: "Sign in."))
         await model.load(server.calls)
-        #expect(model.statusText == "Sign in to GymRollins to see your agents.")
+        #expect(model.statusText == "Sign in to Fitnese to see your agents.")
         #expect(model.agents.isEmpty)
     }
 
@@ -96,7 +96,7 @@ import Testing
         server.listed = .failure(URLError(.timedOut))
         await model.load(server.calls)
         #expect(model.agents == [Self.muse] && model.statusText == nil)
-        #expect(model.error == "Couldn't reach GymRollins to list your agents. Check your connection and try again.")
+        #expect(model.error == "Couldn't reach Fitnese to list your agents. Check your connection and try again.")
         server.listed = .success([Self.muse])
         await model.load(server.calls)
         #expect(model.error == nil)
@@ -195,8 +195,8 @@ import Testing
 
     @Test func aDisconnectThatFailsKeepsTheAgentAndSaysItStillHasAccess() async {
         let (model, server) = await loaded([Self.muse, Self.claude])
-        let offline = "Couldn't reach GymRollins, so Muse still has access. Check your connection and try again."
-        let signIn = "Sign in to GymRollins first, with the account Muse uses."
+        let offline = "Couldn't reach Fitnese, so Muse still has access. Check your connection and try again."
+        let signIn = "Sign in to Fitnese first, with the account Muse uses."
         let cases: [(any Error, String)] = [
             (URLError(.notConnectedToInternet), offline),
             (ApiError(status: 503, code: "http_503", message: "Busy."), offline),

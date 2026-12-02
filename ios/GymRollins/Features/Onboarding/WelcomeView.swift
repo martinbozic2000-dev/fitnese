@@ -17,8 +17,8 @@ struct WelcomeView: View {
         VStack(spacing: 28) {
             hero
             VStack(spacing: 10) {
-                DisplayTitle(text: "GymRollins", size: 46).accessibilityIdentifier("onboarding.welcome")
-                Text("Log every set. Let Claude plan the next one.")
+                DisplayTitle(text: "Fitnese", size: 46).accessibilityIdentifier("onboarding.welcome")
+                Text("Log every set. The app plans the next one.")
                     .font(.subheadline).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -46,13 +46,20 @@ struct WelcomeView: View {
 
     private var actions: some View {
         VStack(spacing: 16) {
-            AppleSignInButton(onToken: { token, nonce in
-                signIn { try await env.sync.signInWithApple(idToken: token, nonce: nonce) }
-            }, onError: { error = $0 })
+            // Fitnese runs without a server: no account to sign in to, so only "Start" shows.
+            if env.sync.isAvailable {
+                AppleSignInButton(onToken: { token, nonce in
+                    signIn { try await env.sync.signInWithApple(idToken: token, nonce: nonce) }
+                }, onError: { error = $0 })
+            }
             #if DEBUG
             SecondaryGlassButton(title: "Continue with email", identifier: "onboarding.email") { showEmailSheet = true }
             #endif
-            SecondaryGlassButton(title: "Skip for now", identifier: "onboarding.skip") { onNext() }
+            if env.sync.isAvailable {
+                SecondaryGlassButton(title: "Skip for now", identifier: "onboarding.skip") { onNext() }
+            } else {
+                PrimaryGlassButton(title: "Start", identifier: "onboarding.skip") { onNext() }
+            }
             if let error {
                 Text(error).font(.footnote).foregroundStyle(Theme.destructive).accessibilityIdentifier("onboarding.error")
             }

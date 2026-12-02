@@ -87,7 +87,7 @@ struct ExportService {
 
     /// Writes the JSON backup to a fresh file for sharing (any previous export file is removed first).
     func writeBackupFile() throws -> URL {
-        let url = try Self.freshExportURL(name: "GymRollins-backup-\(Self.fileTimestamp(now()))", ext: "json")
+        let url = try Self.freshExportURL(name: "Fitnese-backup-\(Self.fileTimestamp(now()))", ext: "json")
         try backupData().write(to: url, options: .atomic)
         return url
     }
@@ -134,7 +134,7 @@ struct ExportService {
 
     /// Writes the Fitbod-format CSV to a fresh file for sharing (any previous export file is removed first).
     func writeWorkoutsCSVFile() throws -> URL {
-        let url = try Self.freshExportURL(name: "GymRollins-workouts-\(Self.fileTimestamp(now()))", ext: "csv")
+        let url = try Self.freshExportURL(name: "Fitnese-workouts-\(Self.fileTimestamp(now()))", ext: "csv")
         guard let data = try workoutsCSV().data(using: .utf8) else { throw GymDataError.invalidInput("Encoding") }
         try data.write(to: url, options: .atomic)
         return url

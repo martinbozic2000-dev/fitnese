@@ -17,7 +17,7 @@ import Testing
 
     @Test func makesALinkAndACode() {
         let model = ShareWorkoutModel.make(sources: [source("0025")], library: library, link: link)
-        #expect(model.url?.absoluteString == "gymrollins://w#1.0025_3_10")
+        #expect(model.url?.absoluteString == "fitnese://w#1.0025_3_10")
         #expect(model.qrCode != nil)
         #expect(model.leftOutNotice == nil)
         #expect(model.cutOffNotice == nil)
@@ -26,7 +26,7 @@ import Testing
 
     @Test func namesWhatIsLeftOut() {
         let model = ShareWorkoutModel.make(sources: [source("0025"), source("custom-1")], library: library, link: link)
-        #expect(model.url?.absoluteString == "gymrollins://w#1.0025_3_10")
+        #expect(model.url?.absoluteString == "fitnese://w#1.0025_3_10")
         #expect(model.leftOutNotice == "Left out, because it's your own exercise: Sled Push")
     }
 

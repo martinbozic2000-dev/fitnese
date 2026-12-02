@@ -73,7 +73,7 @@ struct AppleHealthSettingsView: View {
         } header: {
             Text("Saving to Health")
         } footer: {
-            Text("Change these in Settings \u{2192} Health \u{2192} Data Access & Devices \u{2192} GymRollins. Apple "
+            Text("Change these in Settings \u{2192} Health \u{2192} Data Access & Devices \u{2192} Fitnese. Apple "
                  + "Health doesn't tell apps whether they may read, so if your weight doesn't appear, turn on "
                  + "Weight and Body Fat Percentage there.")
         }

@@ -5,7 +5,7 @@ import Testing
     @Test func theCoachPromptIsEightLinesWithNoPersonalDetails() {
         let lines = ClaudePrompts.coach.split(separator: "\n")
         #expect(lines.count == 8)
-        #expect(lines.first == "You're my strength coach. My training is in GymRollins, connected as a tool.")
+        #expect(lines.first == "You're my strength coach. My training is in Fitnese, connected as a tool.")
         #expect(!ClaudePrompts.coach.contains { $0.isNumber })
     }
 

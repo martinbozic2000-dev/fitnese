@@ -1,0 +1,127 @@
+# Builds Fitnese (iPhone app + embedded Apple Watch app), signs it in the cloud with the App Store Connect API key and
+# uploads it to TestFlight. No Mac needed.
+#
+# Secrets (repo Settings > Secrets and variables > Actions): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the whole .p8 file),
+# APPLE_TEAM_ID. The key needs the Admin role so Xcode may register the App IDs and make the profiles.
+#
+# Runs on every push to main that touches the app, by hand (Actions > TestFlight > Run workflow), and once a month:
+# TestFlight builds expire after 90 days, and the monthly run commits a date file so GitHub doesn't switch the
+# schedule off after 60 days without activity.
+name: TestFlight
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/testflight.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 1 * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID ASC_KEY_P8; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+          echo "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY" || { echo "::error::ASC_KEY_P8 is not a .p8 private key"; exit 1; }
+
+      - name: Keep the monthly schedule alive
+        if: github.event_name == 'schedule'
+        run: |
+          date -u +%Y-%m-%d > .github/last-monthly-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/last-monthly-build
+          git commit -m "Monthly TestFlight rebuild"
+          git push
+
+      - name: Select Xcode
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphoneos|watchos"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Write the API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+
+      - name: Generate the Xcode project (watch app embedded)
+        working-directory: ios
+        run: GYM_EMBED_WATCH=YES xcodegen generate
+
+      - name: Archive
+        working-directory: ios
+        run: |
+          BUILD="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          echo "Build number $BUILD"
+          set -o pipefail
+          xcodebuild archive \
+            -project GymRollins.xcodeproj -scheme GymRollins -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Fitnese.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD" \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision|entitle)|ARCHIVE" || true
+          test -d "$RUNNER_TEMP/Fitnese.xcarchive" || { tail -200 "$RUNNER_TEMP/archive.log"; exit 1; }
+          ls "$RUNNER_TEMP/Fitnese.xcarchive/Products/Applications/GymRollins.app/Watch" || echo "::warning::No watch app in the archive"
+
+      - name: Upload to TestFlight
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Fitnese.xcarchive" \
+            -exportOptionsPlist Config/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/export.log"
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcode-logs
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
+          if-no-files-found: ignore
+
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

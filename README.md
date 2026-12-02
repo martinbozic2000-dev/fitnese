@@ -1,4 +1,17 @@
-# GymRollins
+# Fitnese
+
+Martin's own iPhone and Apple Watch gym tracker: automatic progression of weight and reps, rest timer, heart rate
+from the watch. Built and uploaded to TestFlight by GitHub Actions (`.github/workflows/testflight.yml`), no Mac needed.
+Works offline only: no server, no account.
+
+**Based on [GymRollins](https://github.com/dmitryrollins/GymRollins)** by its maintainer (@dmitryrollins), used under
+the GNU AGPL v3 (see `LICENSE`, which applies to this fork unchanged). Fitnese has its own name and icon; the GymRollins
+name and logo are not used for the app. Internal target and folder names (`GymRollins*`) are kept from upstream for
+now. The original README follows.
+
+---
+
+## GymRollins (upstream README)
 
 **An open-source, native iPhone and Apple Watch gym tracker that Claude can read and plan with, through MCP.**
 

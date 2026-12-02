@@ -35,10 +35,13 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Account") { AccountSection() }
+            // No server in Fitnese: account, Claude connector and moderation only show when an API is configured.
+            if env.sync.isAvailable { Section("Account") { AccountSection() } }
             trainingSection
-            claudeSection
-            moderationSection
+            if env.sync.isAvailable {
+                claudeSection
+                moderationSection
+            }
             healthSection
             dataSection
             privacySection

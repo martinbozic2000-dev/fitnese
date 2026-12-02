@@ -115,22 +115,22 @@ final class AgentsModel {
     }
 
     static func loadMessage(for error: Error) -> String {
-        if error is SyncUnavailableError { return "Sign in to GymRollins to see your agents." }
-        if let api = error as? ApiError, api.status == 401 { return "Sign in to GymRollins to see your agents." }
+        if error is SyncUnavailableError { return "Sign in to Fitnese to see your agents." }
+        if let api = error as? ApiError, api.status == 401 { return "Sign in to Fitnese to see your agents." }
         return ApiError.isOffline(error)
-            ? "Couldn't reach GymRollins to list your agents. Check your connection and try again."
+            ? "Couldn't reach Fitnese to list your agents. Check your connection and try again."
             : "Couldn't load your agents. Try again."
     }
 
     static func disconnectMessage(for error: Error, name: String) -> String {
         switch error {
         case is SyncUnavailableError:
-            "Sign in to GymRollins first, with the account \(name) uses."
+            "Sign in to Fitnese first, with the account \(name) uses."
         case let api as ApiError where api.status == 401:
-            "Sign in to GymRollins first, with the account \(name) uses."
+            "Sign in to Fitnese first, with the account \(name) uses."
         default:
             ApiError.isOffline(error)
-                ? "Couldn't reach GymRollins, so \(name) still has access. Check your connection and try again."
+                ? "Couldn't reach Fitnese, so \(name) still has access. Check your connection and try again."
                 : "Couldn't disconnect \(name), so it still has access. Try again."
         }
     }

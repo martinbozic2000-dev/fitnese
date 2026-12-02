@@ -54,7 +54,7 @@ struct ShareWorkoutSheet: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("share.qr")
             }
-            ShareLink(item: url, preview: SharePreview("GymRollins workout")) {
+            ShareLink(item: url, preview: SharePreview("Fitnese workout")) {
                 Label("Send link", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)

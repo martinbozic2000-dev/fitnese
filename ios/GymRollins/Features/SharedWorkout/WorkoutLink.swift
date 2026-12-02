@@ -1,11 +1,11 @@
 import Foundation
 import GymCore
 
-/// Where a workout link points. With no host the app makes `gymrollins://w#…`, and with one `https://<host>/w#…`. It reads
+/// Where a workout link points. With no host the app makes `fitnese://w#…`, and with one `https://<host>/w#…`. It reads
 /// both, so links sent before the domain existed keep working. The workout sits after the `#`, which browsers don't send
 /// to the website.
 struct WorkoutLink: Equatable {
-    static let scheme = "gymrollins"
+    static let scheme = "fitnese"
     private static let appLinkHost = "w"
 
     let host: String?

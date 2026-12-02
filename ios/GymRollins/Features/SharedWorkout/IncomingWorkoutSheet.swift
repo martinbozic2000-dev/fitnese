@@ -14,7 +14,7 @@ struct IncomingWorkoutSheet: View {
             switch screen {
             case let .preview(preview): self.preview(preview)
             case .damaged: message("This link doesn't work. Ask for a new one.", action: closeButton)
-            case .tooNew: message("Update GymRollins to open this workout.", action: closeButton)
+            case .tooNew: message("Update Fitnese to open this workout.", action: closeButton)
             case .workoutRunning: message("Finish your current workout first.", action: resumeButton)
             }
         }

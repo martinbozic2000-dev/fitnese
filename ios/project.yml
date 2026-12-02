@@ -6,7 +6,7 @@ include:
   - path: watch-embed.yml
     enable: ${GYM_EMBED_WATCH}
 options:
-  bundleIdPrefix: com.rollins
+  bundleIdPrefix: si.martinbozic
   deploymentTarget: { iOS: "26.0" }
   createIntermediateGroups: true
   developmentLanguage: en
@@ -50,13 +50,12 @@ targets:
     entitlements:
       path: GymRollins/GymRollins.entitlements
       properties:
-        com.apple.developer.applesignin: [Default]
         # Apple Health (plan 15): write workouts/energy/weight, read weight and body fat.
         com.apple.developer.healthkit: true
     info:
       path: GymRollins/Info.plist
       properties:
-        CFBundleDisplayName: GymRollins
+        CFBundleDisplayName: Fitnese
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -65,16 +64,16 @@ targets:
         UIUserInterfaceStyle: Dark
         NSSupportsLiveActivities: true
         NSHealthShareUsageDescription: >-
-          GymRollins reads your weight and body fat from Apple Health to show them on the Body tab.
+          Fitnese reads your weight and body fat from Apple Health to show them on the Body tab.
         NSHealthUpdateUsageDescription: >-
-          GymRollins saves your finished workouts with their estimated calories, and the weigh-ins you log, to
+          Fitnese saves your finished workouts with their estimated calories, and the weigh-ins you log, to
           Apple Health.
         NSCameraUsageDescription: >-
-          GymRollins uses the camera to photograph gym equipment. Faces are blurred before the photo is saved.
+          Fitnese uses the camera to photograph gym equipment. Faces are blurred before the photo is saved.
         NSLocationWhenInUseUsageDescription: >-
-          GymRollins uses your location to find gyms near you on Apple Maps. GymRollins doesn't store it.
+          Fitnese uses your location to find gyms near you on Apple Maps. Fitnese doesn't store it.
         NSLocalNetworkUsageDescription: >-
-          GymRollins syncs with a development server on your local network.
+          Fitnese syncs with a development server on your local network.
         # The GymRollins API (Config/Base.xcconfig): sign-in, sync, photos and Claude's connector address.
         API_URL: $(API_URL)
         # bundle | storage (Config/Base.xcconfig): where GymRollins' own exercise photos come from.
@@ -82,8 +81,8 @@ targets:
         # The domain workout links use (Config/Base.xcconfig). Empty: they use the gymrollins scheme below.
         SHARE_LINK_HOST: $(SHARE_LINK_HOST)
         CFBundleURLTypes:
-          - CFBundleURLName: com.rollins.gymrollins.workout-link
-            CFBundleURLSchemes: [gymrollins]
+          - CFBundleURLName: si.martinbozic.fitnese.workout-link
+            CFBundleURLSchemes: [fitnese]
         # The app's only encryption is HTTPS, which is exempt, so App Store Connect asks no export question per build.
         ITSAppUsesNonExemptEncryption: false
         # Plain http to local addresses only (the local Worker on 127.0.0.1); ATS stays on for every other host.
@@ -109,7 +108,7 @@ targets:
     info:
       path: GymRollinsWidgets/Info.plist
       properties:
-        CFBundleDisplayName: GymRollins
+        CFBundleDisplayName: Fitnese
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [BarlowCondensed-BoldItalic.ttf, BarlowCondensed-ExtraBoldItalic.ttf]
@@ -136,7 +135,7 @@ targets:
     info:
       path: GymRollinsWatch/Info.plist
       properties:
-        CFBundleDisplayName: GymRollins
+        CFBundleDisplayName: Fitnese
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
@@ -144,9 +143,9 @@ targets:
         # The workout session keeps the app running with the wrist down (rest timer haptic, heart rate).
         WKBackgroundModes: [workout-processing]
         NSHealthShareUsageDescription: >-
-          GymRollins reads your heart rate and active energy during a workout to show them and save them with it.
+          Fitnese reads your heart rate and active energy during a workout to show them and save them with it.
         NSHealthUpdateUsageDescription: >-
-          GymRollins saves the workouts you do with your Apple Watch, with heart rate and active energy, to Apple
+          Fitnese saves the workouts you do with your Apple Watch, with heart rate and active energy, to Apple
           Health.
     settings:
       base:

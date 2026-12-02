@@ -7,7 +7,7 @@ import Foundation
 @MainActor
 final class ActivityKitClient: WorkoutActivityClient {
     struct ActivitiesDisabled: LocalizedError {
-        var errorDescription: String? { "Live Activities are turned off for GymRollins" }
+        var errorDescription: String? { "Live Activities are turned off for Fitnese" }
     }
 
     func running() -> [RunningWorkoutActivity] {

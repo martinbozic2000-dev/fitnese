@@ -21,7 +21,7 @@ import Vision
     }
 
     @Test func aShortLinkReadsBack() throws {
-        let link = "gymrollins://w#1.0025_3_8-10"
+        let link = "fitnese://w#1.0025_3_8-10"
         #expect(try read(try #require(QRCodeImage.make(link))) == link)
     }
 

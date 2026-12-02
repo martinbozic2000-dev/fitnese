@@ -116,7 +116,7 @@ final class ApproveConnectionModel {
         }
     }
 
-    static let signInFirst = "Sign in to GymRollins first, with the account Claude should use."
+    static let signInFirst = "Sign in to Fitnese first, with the account Claude should use."
 
     /// Added after the server's whole-flow review: shown under every request, whatever its host. Someone can add
     /// this server to their own claude.ai account (host `claude.ai`, no warning) and ask the owner to type the code.
@@ -164,7 +164,7 @@ final class ApproveConnectionModel {
             signInFirst
         default:
             ApiError.isOffline(error)
-                ? "Couldn't reach GymRollins. Check your connection and try again."
+                ? "Couldn't reach Fitnese. Check your connection and try again."
                 : "Couldn't check this code. Try again."
         }
     }

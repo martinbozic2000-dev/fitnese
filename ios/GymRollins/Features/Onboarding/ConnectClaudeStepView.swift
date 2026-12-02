@@ -18,11 +18,13 @@ struct ConnectClaudeStepView: View {
                 header
                 VStack(alignment: .leading, spacing: 4) {
                     FieldLabel(text: "Step 3 of 3")
-                    DisplayTitle(text: "Connect Claude", size: 34)
+                    DisplayTitle(text: env.connectorURL == nil ? "Almost done" : "Connect Claude", size: 34)
                 }
-                VStack(alignment: .leading, spacing: 10) {
-                    ConnectorInstructions(connectorURL: env.connectorURL, copied: $copied)
-                    consentPreview
+                if env.connectorURL != nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ConnectorInstructions(connectorURL: env.connectorURL, copied: $copied)
+                        consentPreview
+                    }
                 }
                 if env.health.isAvailable { AppleHealthOnboardingCard() }
             }
@@ -57,7 +59,7 @@ struct ConnectClaudeStepView: View {
     private var consentPreview: some View {
         VStack(alignment: .leading, spacing: 6) {
             FieldLabel(text: "Consent preview")
-            Text("Allow Claude to access GymRollins").font(.subheadline.weight(.bold))
+            Text("Allow Claude to access Fitnese").font(.subheadline.weight(.bold))
             Text("Read workouts & bodyweight \u{00B7} Propose plan changes")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
         }

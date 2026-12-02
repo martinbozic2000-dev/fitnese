@@ -12,7 +12,7 @@ import Testing
         Exercise(id: "0251", name: "chest dip", bodyPart: "chest", equipment: "body weight", target: "pectorals"),
     ])
     private let day = "2026-11-01"
-    private let benchLink = URL(string: "gymrollins://w#1.0025_3_8-10")!
+    private let benchLink = URL(string: "fitnese://w#1.0025_3_8-10")!
 
     private func screen(_ url: URL, running: Bool = false, current: TodayPlan? = nil, routines: [Routine] = [],
                         profile: Profile = Profile(), gym: TodayGymContext? = nil,
@@ -58,7 +58,7 @@ import Testing
     }
 
     @Test func bodyweightHasNoNote() throws {
-        let shown = try preview(URL(string: "gymrollins://w#1.0251_3_10")!)
+        let shown = try preview(URL(string: "fitnese://w#1.0251_3_10")!)
         #expect(shown.rows[0].note == nil)
     }
 
@@ -71,25 +71,25 @@ import Testing
 
     @Test func countsTheExercises() throws {
         #expect(try preview(benchLink).countText == "1 exercise")
-        #expect(try preview(URL(string: "gymrollins://w#1.0025_3_10.0251_3_10")!).countText == "2 exercises")
+        #expect(try preview(URL(string: "fitnese://w#1.0025_3_10.0251_3_10")!).countText == "2 exercises")
     }
 
     @Test func saysHowManyWereDropped() throws {
         #expect(try preview(benchLink).droppedNotice == nil)
-        #expect(try preview(URL(string: "gymrollins://w#1.0025_3_10.ZZZZ_3_10")!).droppedNotice
+        #expect(try preview(URL(string: "fitnese://w#1.0025_3_10.ZZZZ_3_10")!).droppedNotice
             == "1 exercise isn't in your version of the app.")
-        #expect(try preview(URL(string: "gymrollins://w#1.0025_3_10.ZZZZ_3_10.YYYY_3_10")!).droppedNotice
+        #expect(try preview(URL(string: "fitnese://w#1.0025_3_10.ZZZZ_3_10.YYYY_3_10")!).droppedNotice
             == "2 exercises aren't in your version of the app.")
     }
 
-    @Test(arguments: ["gymrollins://w#nonsense", "gymrollins://w#1.0025_99_10", "gymrollins://w#1.ZZZZ_3_10",
-                      "https://evil.example/w#1.0025_3_10", "gymrollins://x#1.0025_3_10", "gymrollins://w"])
+    @Test(arguments: ["fitnese://w#nonsense", "fitnese://w#1.0025_99_10", "fitnese://w#1.ZZZZ_3_10",
+                      "https://evil.example/w#1.0025_3_10", "fitnese://x#1.0025_3_10", "fitnese://w"])
     func damagedLinksSayDamaged(text: String) throws {
         #expect(screen(try #require(URL(string: text))) == .damaged)
     }
 
     @Test func aNewerLinkAsksForAnUpdate() {
-        #expect(screen(URL(string: "gymrollins://w#2.anything")!) == .tooNew)
+        #expect(screen(URL(string: "fitnese://w#2.anything")!) == .tooNew)
     }
 
     /// Spec criterion 7.
@@ -98,7 +98,7 @@ import Testing
     }
 
     @Test func aDamagedLinkDuringAWorkoutStillSaysDamaged() {
-        #expect(screen(URL(string: "gymrollins://w#nonsense")!, running: true) == .damaged)
+        #expect(screen(URL(string: "fitnese://w#nonsense")!, running: true) == .damaged)
     }
 
     // MARK: A person's weight comes from their own numbers
@@ -108,7 +108,7 @@ import Testing
     }
 
     @Test func aSendersLongerSetsDoNotDeloadAPartnerWhoDidEight() throws {
-        let twelves = URL(string: "gymrollins://w#1.0025_3_12")!
+        let twelves = URL(string: "fitnese://w#1.0025_3_12")!
         let misses = [session(95, reps: [8, 8, 8]), session(95, reps: [8, 8, 8])]
         let shown = try preview(twelves) { _ in misses }
         #expect(shown.rows[0].row.subtitle.contains("95 lb"))
@@ -123,7 +123,7 @@ import Testing
     }
 
     @Test func bodyweightWithHistoryAtZeroStaysZero() throws {
-        let dips = URL(string: "gymrollins://w#1.0251_3_10")!
+        let dips = URL(string: "fitnese://w#1.0251_3_10")!
         let shown = try preview(dips) { _ in [session(0, reps: [10, 10, 10])] }
         #expect((shown.rows[0].row.suggestedKg ?? 0) == 0)
         #expect(!shown.rows[0].row.subtitle.contains("lb"))
@@ -173,7 +173,7 @@ import Testing
     }
 
     @Test func theSheetShowsWhatStartingUses() throws {
-        let link = URL(string: "gymrollins://w#1.0025_3_12.0251_3_10")!
+        let link = URL(string: "fitnese://w#1.0025_3_12.0251_3_10")!
         let people: [[String: [SessionResult]]] = [
             [:],
             ["0025": [session(95, reps: [8, 8, 8]), session(95, reps: [8, 8, 8])], "0251": [session(0, reps: [10, 10, 10])]],
@@ -188,7 +188,7 @@ import Testing
     }
 
     @Test func theSheetShowsWhatStartingUsesAtAGym() throws {
-        let link = URL(string: "gymrollins://w#1.0025_3_12")!
+        let link = URL(string: "fitnese://w#1.0025_3_12")!
         let history: (String) -> [SessionResult] = { _ in [self.session(97, reps: [8, 8, 8])] }
         let kind = EquipmentKind(id: "bell", name: "bell", category: .freeWeight, load: .fixedSet)
         let listing = InventoryListing(id: UUID(), kindId: "bell", loads: .fixed(kg: [40, 50, 60]))
@@ -213,13 +213,13 @@ import Testing
     // MARK: Timed and cardio rows
 
     @Test func aCardioRowSaysMinutesNotOneByOne() throws {
-        let shown = try preview(URL(string: "gymrollins://w#1.3220_1_s600")!)
+        let shown = try preview(URL(string: "fitnese://w#1.3220_1_s600")!)
         #expect(shown.rows[0].row.subtitle == "1 \u{00D7} 10 min")
         #expect(shown.rows[0].note == nil)
     }
 
     @Test func aTimedRowSaysSeconds() throws {
-        let shown = try preview(URL(string: "gymrollins://w#1.0464_3_s45")!)
+        let shown = try preview(URL(string: "fitnese://w#1.0464_3_s45")!)
         #expect(shown.rows[0].row.subtitle == "3 \u{00D7} 45 s")
         #expect(shown.plan.exercises[0].reps == 0)
     }
@@ -253,17 +253,17 @@ import Testing
     }
 
     @Test func aDamagedLinkNeverReadsTheCurrentPlan() {
-        for text in ["gymrollins://w#nonsense", "gymrollins://w#2.anything", "gymrollins://w#1.ZZZZ_3_10", "gymrollins://w"] {
+        for text in ["fitnese://w#nonsense", "fitnese://w#2.anything", "fitnese://w#1.ZZZZ_3_10", "fitnese://w"] {
             #expect(countingScreen(text).reads == 0, "\(text)")
         }
     }
 
     @Test func aRunningWorkoutNeverReadsTheCurrentPlan() {
-        #expect(countingScreen("gymrollins://w#1.0025_3_10", running: true).reads == 0)
+        #expect(countingScreen("fitnese://w#1.0025_3_10", running: true).reads == 0)
     }
 
     @Test func aValidLinkReadsItOnce() {
-        #expect(countingScreen("gymrollins://w#1.0025_3_10").reads == 1)
+        #expect(countingScreen("fitnese://w#1.0025_3_10").reads == 1)
     }
 
     // MARK: "This replaces today's plan"

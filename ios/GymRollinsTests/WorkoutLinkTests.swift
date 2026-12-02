@@ -10,7 +10,7 @@ import Testing
     private let noHost = WorkoutLink(host: nil)
 
     @Test func makesAnAppLinkWithNoHost() {
-        #expect(noHost.url(for: workout)?.absoluteString == "gymrollins://w#1.0025_3_8-10")
+        #expect(noHost.url(for: workout)?.absoluteString == "fitnese://w#1.0025_3_8-10")
     }
 
     @Test func makesAWebLinkWithAHost() {
@@ -30,20 +30,20 @@ import Testing
         #expect(types.contains { ($0["CFBundleURLSchemes"] as? [String])?.contains(WorkoutLink.scheme) == true })
     }
 
-    @Test(arguments: ["gymrollins://w#1.0025_3_10", "GYMROLLINS://w#1.0025_3_10", "https://gym.example/w#1.0025_3_10",
+    @Test(arguments: ["fitnese://w#1.0025_3_10", "FITNESE://w#1.0025_3_10", "https://gym.example/w#1.0025_3_10",
                       "https://gym.example/w/#1.0025_3_10", "https://GYM.example/w#1.0025_3_10"])
     func readsBothKinds(text: String) throws {
         #expect(web.payload(in: try #require(URL(string: text))) == "1.0025_3_10")
     }
 
     @Test func aBuildWithNoHostStillReadsAppLinks() throws {
-        #expect(noHost.payload(in: try #require(URL(string: "gymrollins://w#1.0025_3_10"))) == "1.0025_3_10")
+        #expect(noHost.payload(in: try #require(URL(string: "fitnese://w#1.0025_3_10"))) == "1.0025_3_10")
     }
 
     @Test(arguments: ["https://evil.example/w#1.0025_3_10", "https://gym.example.evil.example/w#1.0025_3_10",
                       "http://gym.example/w#1.0025_3_10", "https://gym.example/x#1.0025_3_10",
-                      "https://gym.example/w/x#1.0025_3_10", "https://gym.example/w", "gymrollins://x#1.0025_3_10",
-                      "gymrollins://w/x#1.0025_3_10", "gymrollins://w", "other://w#1.0025_3_10",
+                      "https://gym.example/w/x#1.0025_3_10", "https://gym.example/w", "fitnese://x#1.0025_3_10",
+                      "fitnese://w/x#1.0025_3_10", "fitnese://w", "other://w#1.0025_3_10",
                       "https://me@gym.example/w#1.0025_3_10", "https://gym.example:8443/w#1.0025_3_10",
                       "https://gym.example/w?a=1#1.0025_3_10"])
     func refusesEverythingElse(text: String) throws {
