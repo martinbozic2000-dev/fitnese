@@ -183,7 +183,7 @@ struct SummaryView: View {
     }
 
     private func entrySummary(_ entry: WorkoutEntry) -> String {
-        let working = entry.sets.filter { !$0.warmup }
+        let working = entry.sets.filter { $0.kind == .working }
         guard let first = working.first else { return "\(entry.sets.count) sets" }
         return "\(working.count) \u{00D7} \(first.reps) \u{00B7} " +
             WeightFormatter.format(kg: first.weightKg, lb: first.weightLb, unit: env.profile.unit, includeSecondary: false)

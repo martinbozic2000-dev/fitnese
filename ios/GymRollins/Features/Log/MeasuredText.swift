@@ -135,7 +135,12 @@ enum MeasuredText {
     /// What VoiceOver says for a set row in Exercises: "Set 1, 10 reps, 130 pounds, 2 reps left", or "Warm-up, 8 reps,
     /// 44 pounds". A bodyweight set leaves its weight out, as `WorkoutText` does; "reps left" only for a rated set.
     static func spokenSet(_ set: WorkoutSet, position: Int, mode: ExerciseMode, unit: WeightUnit) -> String {
-        let name = set.warmup ? "Warm-up" : "Set \(position.formatted())"
+        let name = switch set.kind {
+        case .warmup: "Warm-up"
+        case .working: "Set \(position.formatted())"
+        case .drop: "Drop set"
+        case .cooldown: "Cool-down"
+        }
         let repsLeft = SetEffort.canRate(set, mode: mode)
             ? SetEffort.choice(for: set.rir).map(SetEffortText.accessibilityLabel) : nil
         return ([name] + spokenAmounts(set, mode: mode, unit: unit) + [repsLeft].compactMap { $0 })

@@ -60,6 +60,21 @@ import Testing
         #expect(spy.persisted.count == 2)
     }
 
+    /// The set menu during the workout: no rest comes before a drop set (the rest running before the set just
+    /// logged ends), and the rest before the set after it is the exercise's.
+    @Test func noRestBeforeADropSet() {
+        let spy = Spy()
+        let s = make(spy, now: { Date(timeIntervalSince1970: 1_100) })
+        let entry = s.workout.entries[0]
+        s.setKind(entryId: entry.id, setId: entry.sets[2].id, .drop)
+        #expect(s.workout.entries[0].sets[2].kind == .drop)
+        s.logNextSet(entryId: entry.id, weightKg: 20.41, reps: 10) // warm-up: 60 s before the first working set
+        #expect(s.rest?.duration == 60)
+        s.logNextSet(entryId: entry.id, weightKg: 61.2, reps: 8) // the drop set comes straight after
+        #expect(s.rest == nil)
+        #expect(s.workout.entries[0].sets[1].done && !s.workout.entries[0].sets[2].done)
+    }
+
     @Test func finishingAnEntryAdvancesCurrent() {
         let spy = Spy()
         let s = make(spy, now: { Date(timeIntervalSince1970: 1_100) })

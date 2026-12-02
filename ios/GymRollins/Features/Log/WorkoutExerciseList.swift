@@ -2,7 +2,7 @@ import GymCore
 import GymData
 import SwiftUI
 
-/// "Exercises" on the workout detail: a solid card per exercise with its sets (warm-ups labelled "W", " · 2 left" for a
+/// "Exercises" on the workout detail: a solid card per exercise with its sets (warm-ups labelled "WU", drop sets "D", cool-downs "CD", " · 2 left" for a
 /// rated working set). In edit mode each set becomes its exercise mode's fields (reps/weight, seconds/weight or
 /// minutes/distance) and a working reps set gets the "Reps left?" chips; the drafts are the detail's, applied on Save.
 struct WorkoutExerciseList: View {
@@ -13,7 +13,7 @@ struct WorkoutExerciseList: View {
     @Binding var effortDrafts: [UUID: Double?]
     @Environment(AppEnvironment.self) private var env
     /// The read-only rows' "W" / "1" column, growing with the text size.
-    @ScaledMetric(relativeTo: .caption) private var setLabelWidth: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption) private var setLabelWidth: CGFloat = 22
 
     private var unit: WeightUnit { env.profile.unit }
 
@@ -138,14 +138,14 @@ struct WorkoutExerciseList: View {
         return " \u{00B7} \(SetEffortText.title(choice)) left"
     }
 
-    /// "W" for warm-ups; otherwise the 1-based position among working sets up to and including this one.
+    /// The set badge: "WU", "D", "CD", or the working set's number (warm-ups, drop sets and cool-downs not counted).
     private func setLabel(_ set: WorkoutSet, entry: WorkoutEntry) -> String {
-        guard !set.warmup else { return "W" }
-        return "\(workingPosition(set, entry: entry))"
+        guard let index = entry.sets.firstIndex(where: { $0.id == set.id }) else { return "" }
+        return SetOrdinal.ordinals(for: entry.sets)[index].badge
     }
 
     private func workingPosition(_ set: WorkoutSet, entry: WorkoutEntry) -> Int {
-        entry.sets.prefix(while: { $0.id != set.id }).filter { !$0.warmup }.count + 1
+        entry.sets.prefix(while: { $0.id != set.id }).filter { $0.kind == .working }.count + 1
     }
 
     private func draftBinding(_ field: SetField, set: WorkoutSet) -> Binding<String> {

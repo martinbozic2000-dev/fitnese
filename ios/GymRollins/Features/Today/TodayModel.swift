@@ -100,7 +100,7 @@ struct TodayModel: Equatable {
     /// "3 × 10 · 140 lb" for edited sets: working sets, their top reps (or seconds) and top weight (its pound number in
     /// lb).
     static func subtitle(sets: [WorkoutSet], unit: WeightUnit) -> String {
-        let working = sets.filter { !$0.warmup }
+        let working = sets.filter { $0.kind == .working }
         let top = working.map(\.reps).max() ?? 0
         let low = working.map(\.reps).min() ?? 0
         let secs = working.compactMap(\.sec).max()

@@ -103,8 +103,8 @@ final class WorkoutSession: Identifiable {
         apply(updated)
     }
 
-    /// Completes the next undone set of `entryId` with the given values and starts the rest timer,
-    /// unless that was the exercise's last set (nothing left to rest before). Always acts on the
+    /// Completes the next undone set of `entryId` with the given values and starts the rest before the next set
+    /// (none before a warm-up or drop set, nor after the exercise's last set). Always acts on the
     /// entry the caller shows, never on `currentEntryId` (which may already have advanced).
     /// `sec` of nil keeps the set's existing duration. `weight` is stored with its pound number.
     func logNextSet(entryId: UUID, weight: PoundWeight, reps: Int, sec: Int? = nil) {
@@ -113,8 +113,19 @@ final class WorkoutSession: Identifiable {
         apply(workout.updatingSet(entryId: entryId, setId: next.id) {
             $0.with(weight: weight, reps: reps).with(sec: sec ?? $0.sec).completing(at: date)
         })
-        if !isEntryComplete(entryId) { startRest(entryId: entryId, warmup: next.warmup, at: date) }
+        restBeforeNextSet(entryId: entryId, at: date)
         advanceIfComplete(entryId)
+    }
+
+    /// After a set was logged: the rest before the next set (`RestBefore`). A warm-up or drop set comes next with no
+    /// rest, so the rest still running (the one before the set just logged) ends. The exercise's last set starts none.
+    private func restBeforeNextSet(entryId: UUID, at date: Date) {
+        guard !isEntryComplete(entryId), let entry = entry(entryId) else { return }
+        switch entry.restBeforeNextSet {
+        case .noRest: if rest != nil { skipRest() }
+        case .afterWarmup: startRest(entryId: entryId, warmup: true, at: date)
+        case .working: startRest(entryId: entryId, warmup: false, at: date)
+        }
     }
 
     /// `logNextSet(entryId:weight:reps:sec:)` with a weight in kg: the set's pound number stays only while its kg does.
@@ -201,6 +212,12 @@ final class WorkoutSession: Identifiable {
 
     func removeSet(entryId: UUID, setId: UUID) { apply(workout.removingSet(entryId: entryId, setId: setId)) }
 
+    /// The set menu during the workout: warm-up, working, drop set or cool-down. Logged sets too (correcting what
+    /// was done); the values and the ✓ stay.
+    func setKind(entryId: UUID, setId: UUID, _ kind: SetKind) {
+        update(entryId: entryId, setId: setId) { $0.with(kind: kind) }
+    }
+
     /// Replaces the entry's exercise and reconciles equipment-dependent set data: every set takes
     /// the new exercise's volume `multiplier`; undone working sets move to `target` (done sets and warm-ups never do).
     func swap(entryId: UUID, to exerciseId: String, multiplier: Double, target: SwapTarget) {
@@ -208,7 +225,7 @@ final class WorkoutSession: Identifiable {
         let sets = replaced.entries.first { $0.id == entryId }?.sets ?? []
         let reconciled = sets.reduce(replaced) { w, set in
             w.updatingSet(entryId: entryId, setId: set.id) { current in
-                let moved = !current.done && !current.warmup
+                let moved = !current.done && current.kind == .working
                     ? target.resolved(for: current) : ResolvedSet(weight: current.weight, reps: current.reps)
                 return current.with(multiplier: multiplier).with(weight: moved.weight, reps: moved.reps)
             }
@@ -324,6 +341,7 @@ final class WorkoutSession: Identifiable {
         catch { report("Couldn't save your last change. Keep going; we'll retry.", error) }
     }
 
+    /// `warmup`: the shorter rest after the warm-ups, before the first set that follows them.
     private func startRest(entryId: UUID, warmup: Bool, at date: Date) {
         guard restEnabled, !isAbandoned else { return }
         let timer = RestTimer(startedAt: date, duration: warmup ? warmupRestSeconds : workingRestSeconds(entryId: entryId))

@@ -21,7 +21,7 @@ enum PlateTargets {
         let ordinals = SetOrdinal.ordinals(for: sets)
         var runs: [[Int]] = []
         for index in sets.indices {
-            if let previous = runs.last?.last, sets[previous].warmup == sets[index].warmup,
+            if let previous = runs.last?.last, sets[previous].kind == sets[index].kind,
                abs(sets[previous].weightKg - sets[index].weightKg) < sameWeightKg {
                 runs[runs.count - 1].append(index)
             } else {
@@ -42,6 +42,8 @@ enum PlateTargets {
         let (kind, name, number) = switch first {
         case .warmup(let number): ("warmup", "Warm-up", number)
         case .working(let number): ("working", "Set", number)
+        case .drop(let number): ("drop", "Drop set", number)
+        case .cooldown(let number): ("cooldown", "Cool-down", number)
         }
         let title = run.count == 1 ? "\(name) \(number)" : "\(name)s \(number)–\(number + run.count - 1)"
         return PlateTarget(id: "\(kind).\(number)", title: title, weightKg: run[0].weightKg, setIds: run.map(\.id))

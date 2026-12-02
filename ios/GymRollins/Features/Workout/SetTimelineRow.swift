@@ -39,9 +39,9 @@ struct SetTableHeader: View {
     }
 }
 
-/// One row of the set table: the set badge (warm-up "W" or its working number), the rest after it, two editable boxes
-/// whose kind depends on the exercise mode (reps/weight, seconds/weight, or minutes/distance), and ✓ (logs the active
-/// set; green on a done one). The active set's row is highlighted.
+/// One row of the set table: the set badge (the working set's number, or "WU" / "D" / "CD"; a tap opens the set menu),
+/// the rest before the set, two editable boxes whose kind depends on the exercise mode (reps/weight, seconds/weight, or
+/// minutes/distance), and ✓ (logs the active set; green on a done one). The active set's row is highlighted.
 ///
 /// Stateless on purpose: the text shown in each box and keyboard focus are owned by the logging
 /// screen (`text(for:)` returns a binding to its edit in progress, `SetEdit`; `focus` is its single
@@ -51,7 +51,7 @@ struct SetTimelineRow: View {
     let set: WorkoutSet
     /// 0-based position within the entry, warm-ups included; drives the `logging.set.<index>.*` ids.
     let index: Int
-    /// Warm-up or working number (the badge shows "W" or the working index).
+    /// The badge: "WU", the working number (warm-ups, drop sets and cool-downs not counted), "D" or "CD".
     let ordinal: SetOrdinal
     let isActive: Bool
     let mode: ExerciseMode
@@ -62,15 +62,18 @@ struct SetTimelineRow: View {
     var focus: FocusState<SetField?>.Binding
     /// Today's plan before the workout (no done / current status, no ✓ column).
     var isPlanned = false
-    /// The rest after this set ("3:00"), nil hides the column; warm-ups show "–".
+    /// The rest before this set ("3:00"), nil hides the column; a warm-up or drop set (no rest before it) shows "–".
     var restLabel: String?
     var onRestTap: (() -> Void)?
     /// Logs this set (the active set of a running workout only).
     var onLog: (() -> Void)?
-    /// Long-press menu on the badge (and VoiceOver actions), and swiping the boxes left: nil hides the item and
-    /// turns the swipe off.
+    /// The set menu on the badge (and VoiceOver actions), and swiping the boxes left: nil hides the item and turns
+    /// the swipe off.
     var onRemove: (() -> Void)?
-    var onToggleWarmup: (() -> Void)?
+    /// The set menu's kinds (warm-up, working, drop set, cool-down); nil leaves only Remove.
+    var onSetKind: ((SetKind) -> Void)?
+    /// Kinds the menu offers but can't take now (e.g. the last working set), shown disabled.
+    var canSetKind: (SetKind) -> Bool = { _ in true }
     /// Any change closes the row's open Delete button (the screen scrolled, or a box took focus).
     var swipeCloser = 0
 
@@ -109,14 +112,17 @@ struct SetTimelineRow: View {
                                       isPlanned: isPlanned)
     }
 
-    private var warmupToggleTitle: String { self.set.warmup ? "Delovna serija" : "Ogrevalna serija" }
-
     private var ordinalName: String {
         switch ordinal {
         case .warmup(let n): "ogrevalna serija \(n)"
         case .working(let n): "serija \(n)"
+        case .drop(let n): "drop set \(n)"
+        case .cooldown(let n): "ohlajanje \(n)"
         }
     }
+
+    /// No rest comes before a warm-up or drop set.
+    private var restsBefore: Bool { set.kind.restsBefore }
 
     private var caption: String? {
         guard isActive, mode == .reps || mode == .time else { return nil }
@@ -124,40 +130,60 @@ struct SetTimelineRow: View {
         return set.multiplier == 2 ? "Na roko" : nil
     }
 
-    /// "W" / "1" / "2"…: the warm-up mark in the record color, the active set's number in the accent. The badge's
-    /// slot carries the row's spoken summary ("Set 1, 8 reps, 140 pounds, done"), read before the editable boxes.
+    /// "WU" / "1" / "D" / "CD": marks in the record color, the active set's number in the accent. A tap opens the set
+    /// menu (kind, remove). The badge carries the row's spoken summary ("Set 1, 8 reps, 140 pounds, done"), read before
+    /// the editable boxes.
+    @ViewBuilder
     private var badge: some View {
-        Text(ordinal.workingPosition.map(String.init) ?? "W")
-            .font(Theme.number(17, heavy: true))
-            .foregroundStyle(Self.badgeText(isActive: isActive, warmup: set.warmup, done: set.done))
-            .frame(width: SetTableLayout.badge, height: SetTableLayout.rowHeight)
-            .background(isActive ? Theme.accent.opacity(0.18) : Theme.cardInner, in: .rect(cornerRadius: 12))
-            .accessibilityHidden(true)
-            .overlay {
-                Color.clear
-                    .accessibilityElement()
-                    .accessibilityLabel(summary)
-                    .accessibilityIdentifier("logging.set.\(index).summary")
-                    .accessibilityActions {
-                        if let onToggleWarmup { Button(warmupToggleTitle, action: onToggleWarmup) }
-                        if let onRemove { Button("Odstrani serijo", action: onRemove) }
+        if onSetKind == nil && onRemove == nil {
+            badgeFace
+                .accessibilityLabel(summary)
+                .accessibilityIdentifier("logging.set.\(index).summary")
+        } else {
+            Menu {
+                if let onSetKind {
+                    ForEach(SetKind.allCases, id: \.self) { kind in
+                        Button { onSetKind(kind) } label: {
+                            if set.kind == kind {
+                                Label(kind.title, systemImage: "checkmark")
+                            } else {
+                                Text(kind.title)
+                            }
+                        }
+                        .disabled(!canSetKind(kind))
+                        .accessibilityIdentifier("logging.set.kind.\(kind.rawValue)")
                     }
-            }
-            .contentShape(.rect)
-            .contextMenu {
-                if let onToggleWarmup {
-                    Button(warmupToggleTitle, systemImage: "flame", action: onToggleWarmup)
-                        .accessibilityIdentifier("logging.set.warmupToggle")
                 }
                 if let onRemove {
+                    Divider()
                     Button("Odstrani serijo", systemImage: "trash", role: .destructive, action: onRemove)
                         .accessibilityIdentifier("logging.set.remove")
                 }
+            } label: {
+                badgeFace
             }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityLabel(summary)
+            .accessibilityHint("Vrsta serije")
+            .accessibilityIdentifier("logging.set.\(index).summary")
+        }
     }
 
-    /// The badge's "W" / "1": the warm-up mark in the record color, the active set's number in the accent, done ones
-    /// white, the rest secondary (system gray, `textTertiary`, is only 4.3:1 on `cardInner`).
+    private var badgeFace: some View {
+        Text(ordinal.badge)
+            .font(Theme.number(ordinal.workingPosition == nil ? 15 : 17, heavy: true))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(Self.badgeText(isActive: isActive, warmup: set.kind != .working, done: set.done))
+            .frame(width: SetTableLayout.badge, height: SetTableLayout.rowHeight)
+            .background(isActive ? Theme.accent.opacity(0.18) : Theme.cardInner, in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
+    }
+
+    /// The badge's "WU" / "1": a mark (warm-up, drop set, cool-down: `warmup`) in the record color, the active set's
+    /// number in the accent, done ones white, the rest secondary (system gray, `textTertiary`, is only 4.3:1 on
+    /// `cardInner`).
     static func badgeText(isActive: Bool, warmup: Bool = false, done: Bool = false) -> Color {
         if warmup { return Theme.record }
         if isActive { return Theme.accent }
@@ -166,15 +192,15 @@ struct SetTimelineRow: View {
 
     private func restCell(_ label: String) -> some View {
         Button { onRestTap?() } label: {
-            Text(set.warmup ? "–" : label)
+            Text(restsBefore ? label : "–")
                 .font(Theme.number(15))
                 .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
                 .frame(width: SetTableLayout.rest, height: SetTableLayout.rowHeight)
                 .background(Theme.cardInner, in: .rect(cornerRadius: 12))
         }
         .buttonStyle(.plain)
-        .disabled(onRestTap == nil || set.warmup)
-        .accessibilityLabel(set.warmup ? "Brez odmora" : "Odmor \(label)")
+        .disabled(onRestTap == nil || !restsBefore)
+        .accessibilityLabel(restsBefore ? "Odmor \(label)" : "Brez odmora")
         .accessibilityIdentifier("logging.set.\(index).rest")
     }
 

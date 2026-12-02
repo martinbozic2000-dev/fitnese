@@ -57,7 +57,7 @@ struct SetPageView: View {
     }
 }
 
-/// A set that isn't next: its number, "8 × 100 kg", and a ✓ once done.
+/// A set that isn't next: its number (or WU / D / CD), "8 × 100 kg", and a ✓ once done.
 struct SetRowView: View {
     let row: WatchSetRow
 
@@ -65,8 +65,10 @@ struct SetRowView: View {
         HStack(spacing: 8) {
             Text(row.label)
                 .font(.system(.body, design: .rounded).weight(.bold))
-                .foregroundStyle(row.label == "W" ? WatchTheme.warmup : .secondary)
-                .frame(width: 20)
+                .foregroundStyle(Int(row.label) == nil ? WatchTheme.warmup : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: 28)
             Text(row.detail)
                 .font(.system(.body, design: .rounded).monospacedDigit())
                 .foregroundStyle(row.done ? .primary : .secondary)
@@ -106,7 +108,12 @@ struct CurrentSetCard: View {
 
     private var title: String {
         guard let label else { return next.setLabel }
-        return label == "W" ? "Ogrevanje" : "Serija \(label)"
+        switch label {
+        case "WU", "W": return "Ogrevanje"
+        case "D": return "Drop set"
+        case "CD": return "Ohlajanje"
+        default: return "Serija \(label)"
+        }
     }
 }
 

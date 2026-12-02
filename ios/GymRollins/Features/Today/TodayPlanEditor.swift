@@ -106,7 +106,7 @@ final class TodayPlanEditor {
     func canRemoveSet(_ itemId: UUID, setId: UUID) -> Bool {
         let sets = sets(for: itemId)
         guard let set = sets.first(where: { $0.id == setId }) else { return false }
-        return set.warmup || TodaySetEdits.workingCount(sets) > 1
+        return set.kind != .working || TodaySetEdits.workingCount(sets) > 1
     }
 
     func removeSet(_ itemId: UUID, setId: UUID) {
@@ -119,6 +119,20 @@ final class TodayPlanEditor {
         let sets = sets(for: itemId)
         guard let index = sets.firstIndex(where: { $0.id == setId }) else { return }
         editSets(itemId, TodaySetEdits.togglingWarmup(sets, index: index))
+    }
+
+    /// Whether the set menu can make the set a `kind` today (`TodaySetEdits.settingKind`'s limits).
+    func canSetKind(_ itemId: UUID, setId: UUID, _ kind: SetKind) -> Bool {
+        let sets = sets(for: itemId)
+        guard let index = sets.firstIndex(where: { $0.id == setId }) else { return false }
+        return TodaySetEdits.canSetKind(sets, index: index, kind)
+    }
+
+    /// The set menu before the workout: warm-up, working, drop set or cool-down.
+    func setKind(_ itemId: UUID, setId: UUID, _ kind: SetKind) {
+        let sets = sets(for: itemId)
+        guard let index = sets.firstIndex(where: { $0.id == setId }) else { return }
+        editSets(itemId, TodaySetEdits.settingKind(sets, index: index, kind))
     }
 
     func resetSets(_ itemId: UUID) {

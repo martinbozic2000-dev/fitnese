@@ -1,31 +1,6 @@
 import Foundation
 import GymCore
 
-/// A set's place in its entry: warm-ups and working sets are numbered separately ("W" badges vs 1, 2, 3).
-enum SetOrdinal: Equatable {
-    case warmup(Int)
-    case working(Int)
-
-    /// 1-based working-set index, or nil for a warm-up.
-    var workingPosition: Int? {
-        if case .working(let n) = self { return n }
-        return nil
-    }
-
-    static func ordinals(for sets: [WorkoutSet]) -> [SetOrdinal] {
-        var warmups = 0
-        var working = 0
-        return sets.map { set in
-            if set.warmup {
-                warmups += 1
-                return .warmup(warmups)
-            }
-            working += 1
-            return .working(working)
-        }
-    }
-}
-
 /// VoiceOver text for a logging-screen set row, e.g. "Set 1, 8 reps, 140 pounds, done". Pure, for testing.
 enum SetAccessibilityText {
     static func rowLabel(set: WorkoutSet, ordinal: SetOrdinal, mode: ExerciseMode, unit: WeightUnit,
@@ -34,6 +9,8 @@ enum SetAccessibilityText {
         switch ordinal {
         case .warmup(let n): name = "Warm-up set \(n)"
         case .working(let n): name = "Set \(n)"
+        case .drop(let n): name = "Drop set \(n)"
+        case .cooldown(let n): name = "Cool-down set \(n)"
         }
         // A planned set (Today, before the workout) is neither current nor done: no status.
         let status = isPlanned ? nil : isActive ? "current set" : set.done ? "done" : "not done"

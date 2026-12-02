@@ -130,7 +130,7 @@ extension Workout {
     public func appendingSet(entryId: UUID) -> Workout {
         guard canAddSet(entryId: entryId) else { return self }
         return mappingEntry(entryId) { entry in
-            let template = entry.sets.last(where: { !$0.warmup }) ?? entry.sets.last
+            let template = entry.sets.last(where: { $0.kind == .working }) ?? entry.sets.last
             let new = template?.duplicatedUndone() ?? WorkoutSet(weightKg: 0, reps: 8)
             return entry.with(sets: entry.sets + [new])
         }

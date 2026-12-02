@@ -59,6 +59,17 @@ import Testing
         #expect(TodaySetEdits.togglingWarmup(one, index: 0) == one)
     }
 
+    @Test func setMenuKeepsOneWorkingSetAndCountsOnlyWorkingSets() {
+        let base = sets([45, 135, 135], warmups: 1)
+        let dropped = TodaySetEdits.settingKind(base, index: 2, .drop)
+        #expect(dropped[2].kind == .drop && dropped[2].id == base[2].id)
+        #expect(TodaySetEdits.workingCount(dropped) == 1)
+        #expect(TodaySetEdits.settingKind(dropped, index: 1, .cooldown) == dropped, "the last working set stays")
+        #expect(!TodaySetEdits.canSetKind(dropped, index: 1, .drop))
+        #expect(TodaySetEdits.removing(from: dropped, index: 2).count == 2, "a drop set can go")
+        #expect(TodaySetEdits.settingKind(dropped, index: 2, .working)[2].kind == .working)
+    }
+
     @Test func savingAlwaysPlansTheShownLoad() throws {
         let (plan, bench) = plan()
         // Same weight as the routine's (135), e.g. going back to it while progression suggests more.

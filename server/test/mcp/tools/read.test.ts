@@ -158,6 +158,19 @@ test('get_workout: logged effort (rir / rpe) is on the set; absent effort is omi
   assertEquals('rir' in sets[3] || 'rpe' in sets[3], false)
 })
 
+test('get_workout: a drop set or cool-down carries its style; a plain set has none', async () => {
+  const c = await ctx((d) => {
+    const sets = d.workouts[0].workout_entries[0].workout_sets
+    sets[2] = { ...sets[2], style: 'drop' }
+    sets[3] = { ...sets[3], style: 'cooldown' }
+  })
+  const out = json(await getWorkout(c, { id: 'b0b0b0b0-0000-4000-8000-000000000001' }))
+  const sets = out.entries[0].sets
+  assertEquals(sets[1].style, undefined)
+  assertEquals(sets[2].style, 'drop')
+  assertEquals(sets[3].style, 'cooldown')
+})
+
 test('get_workout: unknown id → not found', async () => {
   await assertRejects(
     () => getWorkout(ctx0(), { id: 'b0b0b0b0-0000-4000-8000-00000000ffff' }),

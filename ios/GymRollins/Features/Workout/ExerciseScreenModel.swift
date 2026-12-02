@@ -53,6 +53,13 @@ enum ExerciseScreenModel {
         }
     }
 
+    /// The shorter rest after the warm-ups, before the first set that follows them: the running workout's, or the
+    /// profile's before the workout.
+    func warmupRestSeconds(profile: Profile) -> TimeInterval {
+        if case .workout(let session, _) = self { return session.warmupRestSeconds }
+        return TimeInterval(profile.warmupRestSec)
+    }
+
     /// The default the exercise's suggestion starts from: the running workout's rest, or today's.
     var defaultRestSeconds: TimeInterval {
         switch self {
@@ -140,11 +147,25 @@ enum ExerciseScreenModel {
         if case .workout(let session, let entryId) = self { session.rateSet(entryId: entryId, setId: set.id, tapping: choice) }
     }
 
-    /// Warm-up ⇄ working is a planning choice: plan mode only.
-    var canToggleWarmup: Bool { isPlan }
+    /// Whether the set menu can make `set` a `kind` (before the workout and during it). Today's plan keeps one working
+    /// set and its limits on working sets and warm-ups; a workout takes any kind, logged sets included.
+    func canSetKind(_ kind: SetKind, of set: WorkoutSet) -> Bool {
+        guard set.kind != kind else { return true }
+        switch self {
+        case .workout(let session, let entryId):
+            return session.entry(entryId)?.sets.contains { $0.id == set.id } ?? false
+        case .plan(let editor, let itemId):
+            return editor.canSetKind(itemId, setId: set.id, kind)
+        }
+    }
 
-    func toggleWarmup(_ set: WorkoutSet) {
-        if case .plan(let editor, let itemId) = self { editor.toggleWarmup(itemId, setId: set.id) }
+    /// The set menu: warm-up, working, drop set or cool-down.
+    func setKind(_ set: WorkoutSet, to kind: SetKind) {
+        guard set.kind != kind, canSetKind(kind, of: set) else { return }
+        switch self {
+        case .workout(let session, let entryId): session.setKind(entryId: entryId, setId: set.id, kind)
+        case .plan(let editor, let itemId): editor.setKind(itemId, setId: set.id, kind)
+        }
     }
 
     /// Exercises Swap must not offer besides the current one: the plan's others (a plan holds each exercise once).

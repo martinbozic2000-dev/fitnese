@@ -221,7 +221,7 @@ struct LoggingView: View {
 
     /// "3 × 8 · 100 kg": today's working sets.
     private func targetLine(_ sets: [WorkoutSet]) -> String? {
-        let working = sets.filter { !$0.warmup }
+        let working = sets.filter { $0.kind == .working }
         guard let first = working.first else { return nil }
         let mode = SetFieldFormat.mode(exercise: exercise, sets: sets)
         switch mode {
@@ -299,7 +299,7 @@ struct LoggingView: View {
 
     @ViewBuilder
     private func progressionHint(_ sets: [WorkoutSet]) -> some View {
-        if let last = history.first, let working = sets.first(where: { !$0.warmup }) {
+        if let last = history.first, let working = sets.first(where: { $0.kind == .working }) {
             let unit = env.profile.unit
             let lastCount = max(last.reps.count, 1)
             let lastReps = last.reps.first ?? 0
@@ -336,7 +336,14 @@ struct LoggingView: View {
         let activeId = activeSet(sets)?.id
         let ordinals = SetOrdinal.ordinals(for: sets)
         let showsRest = !dynamicTypeSize.isAccessibilitySize
-        let restLabel = showsRest ? DurationFormatter.clock(model.restSeconds) : nil
+        let workingRest = DurationFormatter.clock(model.restSeconds)
+        let warmupRest = DurationFormatter.clock(model.warmupRestSeconds(profile: env.profile))
+        // The rest before each set: the warm-up rest before the first set after the warm-ups, else the exercise's
+        // ("–" for a warm-up or drop set, drawn by the row).
+        let restLabel: (Int) -> String? = { offset in
+            guard showsRest else { return nil }
+            return RestBefore.of(sets, at: offset) == .afterWarmup ? warmupRest : workingRest
+        }
         return VStack(alignment: .leading, spacing: 8) {
             SetTableHeader(mode: mode, unit: unit, showsRest: showsRest, showsCheck: !model.isPlan)
             ForEach(Array(sets.enumerated()), id: \.element.id) { offset, set in
@@ -345,9 +352,10 @@ struct LoggingView: View {
                 SetTimelineRow(set: set, index: offset, ordinal: ordinals[offset], isActive: set.id == activeId,
                               mode: mode, unit: unit, platesCaption: platesCaption,
                               text: { draftBinding($0, set: set) }, focus: $focus, isPlanned: model.isPlan,
-                              restLabel: restLabel, onRestTap: { showRestSettings = true }, onLog: log,
+                              restLabel: restLabel(offset), onRestTap: { showRestSettings = true }, onLog: log,
                               onRemove: remove,
-                              onToggleWarmup: model.canToggleWarmup ? { editSets { model.toggleWarmup(set) } } : nil,
+                              onSetKind: { kind in editSets { model.setKind(set, to: kind) } },
+                              canSetKind: { model.canSetKind($0, of: set) },
                               swipeCloser: swipeCloser)
                     .id(set.id)
                 if set.id == model.effortPromptSetId(mode: mode) { // optional rating of the set just logged; the rest keeps running
@@ -386,7 +394,7 @@ struct LoggingView: View {
     }
 
     private func otherExerciseCard(_ entry: WorkoutEntry) -> some View {
-        let working = entry.sets.filter { !$0.warmup }
+        let working = entry.sets.filter { $0.kind == .working }
         let allDone = !entry.sets.isEmpty && entry.sets.allSatisfy(\.done)
         let item = env.library.exercise(entry.exerciseId)
         return Button {

@@ -201,6 +201,7 @@ describe("Claude's reads", () => {
         dist_m: null,
         done: true,
         warmup: false,
+        style: null,
         rir: null,
         rpe: null,
         multiplier: 1,

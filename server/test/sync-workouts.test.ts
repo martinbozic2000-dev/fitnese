@@ -45,7 +45,7 @@ describe('saving a workout', () => {
         id: entry.id.toLowerCase(), exercise_id: 'bench_press', position: 0, note: null, superset_group: null,
         gym_equipment_id: null,
         sets: entry.sets.map((s: Record<string, unknown>) => ({
-          sec: null, min: null, dist_m: null, rir: null, rpe: null, completed_at: null, w_lb: null, ...s,
+          sec: null, min: null, dist_m: null, rir: null, rpe: null, completed_at: null, w_lb: null, style: null, ...s,
           id: String(s.id).toLowerCase(),
         })),
       }],
@@ -266,7 +266,28 @@ describe('workout saves under load and in shape', () => {
     )
     expect(keys(w.entries[0].sets[0])).toEqual([
       'id', 'position', 'w_kg', 'w_lb', 'r', 'sec', 'min', 'dist_m', 'done', 'warmup', 'rir', 'rpe', 'multiplier', 'completed_at',
+      'style',
     ].sort())
+  })
+
+  it("keeps a set's style (drop set, cool-down) and refuses one it doesn't know", async () => {
+    const { token } = await signUp()
+    const sets = [
+      { id: appUUID(), position: 0, w_kg: 60, r: 8 },
+      { id: appUUID(), position: 1, w_kg: 40, r: 10, style: 'drop' },
+      { id: appUUID(), position: 2, w_kg: 20, r: 15, style: 'cooldown' },
+    ]
+    const w = workoutSample({ entries: [{ id: appUUID(), exercise_id: 'x', position: 0, sets }] })
+    await save(token, w)
+    const stored = await fetchOne(token, w.id)
+    expect(stored.entries[0].sets.map((s: Record<string, unknown>) => s.style)).toEqual([null, 'drop', 'cooldown'])
+
+    const bad = workoutSample({
+      entries: [{ id: appUUID(), exercise_id: 'x', position: 0, sets: [{ id: appUUID(), position: 0, w_kg: 1, r: 1, style: 'giant' }] }],
+    })
+    const res = await request('POST', '/v1/sync/workouts', { token, body: bad })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toMatchObject({ error: { code: 'row_rejected' } })
   })
 
   it('orders entries and sets by position', async () => {

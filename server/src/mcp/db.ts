@@ -76,6 +76,8 @@ export interface SetRow {
   dist_m?: number | null
   done: boolean
   warmup: boolean
+  /** 'drop' (a drop set) or 'cooldown'; null or missing for a plain set and rows from before it. */
+  style?: 'drop' | 'cooldown' | null
   rir?: number | null
   rpe?: number | null
   multiplier: number

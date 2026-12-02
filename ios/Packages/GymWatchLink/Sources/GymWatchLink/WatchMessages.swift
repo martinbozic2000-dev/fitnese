@@ -37,7 +37,7 @@ public struct WatchRest: Codable, Sendable, Equatable {
 /// One set of the exercise the phone shows, for the watch's set list.
 public struct WatchSetRow: Codable, Sendable, Equatable, Identifiable {
     public let id: UUID
-    /// "W" (warm-up) or the working set's number.
+    /// The set badge: "WU" (warm-up), "D" (drop set), "CD" (cool-down) or the working set's number.
     public let label: String
     /// "10 × 35 kg", "45 s".
     public let detail: String

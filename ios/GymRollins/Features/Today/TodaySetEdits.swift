@@ -9,7 +9,8 @@ enum TodaySetEdits {
     static let maxWorkingSets = 10
     static let maxWarmups = 5
 
-    static func workingCount(_ sets: [WorkoutSet]) -> Int { sets.filter { !$0.warmup }.count }
+    /// Working sets only: warm-ups, drop sets and cool-downs don't count toward the routine's sets.
+    static func workingCount(_ sets: [WorkoutSet]) -> Int { sets.filter { $0.kind == .working }.count }
 
     /// One set replaced by `set` (e.g. `SetFieldFormat.applying`'s result for any field).
     static func replacing(_ sets: [WorkoutSet], index: Int, with set: WorkoutSet) -> [WorkoutSet] {
@@ -18,27 +19,41 @@ enum TodaySetEdits {
 
     /// Appends a copy of the last working set (or of the last set, as a working set, when there are only warm-ups).
     static func adding(to sets: [WorkoutSet]) -> [WorkoutSet] {
-        guard workingCount(sets) < maxWorkingSets, let template = sets.last(where: { !$0.warmup }) ?? sets.last
+        guard workingCount(sets) < maxWorkingSets, let template = sets.last(where: { $0.kind == .working }) ?? sets.last
         else { return sets }
-        return sets + [fresh(template, warmup: false)]
+        return sets + [fresh(template, warmup: false).with(kind: .working)]
     }
 
     /// Removes one set unless it's the last working set.
     static func removing(from sets: [WorkoutSet], index: Int) -> [WorkoutSet] {
-        guard sets.indices.contains(index), sets[index].warmup || workingCount(sets) > 1 else { return sets }
+        guard sets.indices.contains(index), sets[index].kind != .working || workingCount(sets) > 1 else { return sets }
         return sets.enumerated().filter { $0.offset != index }.map(\.element)
     }
 
     /// Flips one set between warm-up and working, keeping at least one working set and the limits.
     static func togglingWarmup(_ sets: [WorkoutSet], index: Int) -> [WorkoutSet] {
         guard sets.indices.contains(index) else { return sets }
-        let set = sets[index]
-        if set.warmup {
-            guard workingCount(sets) < maxWorkingSets else { return sets }
-        } else {
-            guard workingCount(sets) > 1, sets.count - workingCount(sets) < maxWarmups else { return sets }
+        return settingKind(sets, index: index, sets[index].warmup ? .working : .warmup)
+    }
+
+    /// Whether one set can become `kind`: at least one working set stays, at most `maxWorkingSets` working sets and
+    /// `maxWarmups` warm-ups. Drop sets and cool-downs have no limit of their own (the workout's cap on sets holds).
+    static func canSetKind(_ sets: [WorkoutSet], index: Int, _ kind: SetKind) -> Bool {
+        guard sets.indices.contains(index) else { return false }
+        let current = sets[index].kind
+        guard current != kind else { return true }
+        if current == .working, workingCount(sets) <= 1 { return false }
+        switch kind {
+        case .working: return workingCount(sets) < maxWorkingSets
+        case .warmup: return sets.filter(\.warmup).count < maxWarmups
+        case .drop, .cooldown: return true
         }
-        return replacing(sets, index: index) { fresh($0, warmup: !$0.warmup, keepId: true) }
+    }
+
+    /// One set made `kind` (the set menu), within `canSetKind`'s limits; unchanged otherwise.
+    static func settingKind(_ sets: [WorkoutSet], index: Int, _ kind: SetKind) -> [WorkoutSet] {
+        guard canSetKind(sets, index: index, kind), sets[index].kind != kind else { return sets }
+        return replacing(sets, index: index) { fresh($0, warmup: kind == .warmup, keepId: true).with(kind: kind) }
     }
 
     /// The routine item that plays back these sets: working set count, reps (or seconds) and the heaviest working
@@ -46,7 +61,7 @@ enum TodaySetEdits {
     /// keep the range (today's target is usually its bottom, set by double progression); reps outside it move the top,
     /// and a range bottom above the new top is dropped.
     static func routineItem(_ item: RoutineExercise, from sets: [WorkoutSet], at now: Date) -> RoutineExercise {
-        let working = sets.filter { !$0.warmup }
+        let working = sets.filter { $0.kind == .working }
         guard !working.isEmpty else { return item }
         let top = working.map(\.reps).max() ?? item.reps
         let bottom = working.map(\.reps).min() ?? top

@@ -201,6 +201,7 @@ function setDetail(s: SetRow, unit: WeightUnit) {
     reps: s.r,
     ...weight(s.w_kg, unit, s.w_lb),
     warmup: s.warmup ? true : null,
+    style: s.style ?? null,
     done: s.done ? null : false,
     multiplier: s.multiplier !== 1 ? s.multiplier : null,
     sec: s.sec,

@@ -9,11 +9,13 @@ public enum SetCarry {
     /// the edited set's, up to the first that differs. `sets` are as they were before the edit.
     public static func following<V: Equatable>(_ sets: [WorkoutSet], edited: UUID,
                                                value: (WorkoutSet) -> V) -> [UUID] {
-        guard let index = sets.firstIndex(where: { $0.id == edited }), !sets[index].warmup, !sets[index].done
+        guard let index = sets.firstIndex(where: { $0.id == edited }), sets[index].kind == .working,
+              !sets[index].done
         else { return [] }
         let old = value(sets[index])
         var out: [UUID] = []
-        for set in sets[(index + 1)...] where !set.done && !set.warmup {
+        // Drop sets and cool-downs are lighter on purpose: skipped, like warm-ups.
+        for set in sets[(index + 1)...] where !set.done && set.kind == .working {
             guard value(set) == old else { break }
             out.append(set.id)
         }

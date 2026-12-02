@@ -83,7 +83,7 @@ function stamp(iso: string): string {
 }
 
 const SET_COLS =
-  's.position, s.w_kg, s.w_lb, s.r, s.sec, s.min, s.dist_m, s.done, s.warmup, s.rir, s.rpe, s.multiplier'
+  's.position, s.w_kg, s.w_lb, s.r, s.sec, s.min, s.dist_m, s.done, s.warmup, s.style, s.rir, s.rpe, s.multiplier'
 
 function setRow(r: Raw): SetRow {
   return {
@@ -96,6 +96,7 @@ function setRow(r: Raw): SetRow {
     dist_m: r.dist_m as number | null,
     done: bool(r.done),
     warmup: bool(r.warmup),
+    style: (r.style as 'drop' | 'cooldown' | null) ?? null,
     rir: r.rir as number | null,
     rpe: r.rpe as number | null,
     multiplier: r.multiplier as number,

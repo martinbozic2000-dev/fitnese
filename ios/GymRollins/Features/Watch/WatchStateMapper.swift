@@ -34,12 +34,12 @@ enum WatchStateMapper {
             liftedTotal: liftedTotal(workout, unit: profile.unit), unit: watchUnit(profile.unit))
     }
 
-    /// The shown exercise's sets for the watch's list: "W" / "1", "8 × 100 kg", done.
+    /// The shown exercise's sets for the watch's list: "WU" / "1" / "D" / "CD", "8 × 100 kg", done.
     static func rows(_ entry: WorkoutEntry, exercise: Exercise?, unit: WeightUnit) -> [WatchSetRow] {
         let ordinals = SetOrdinal.ordinals(for: entry.sets)
         let mode = SetFieldFormat.mode(exercise: exercise, sets: entry.sets)
         return entry.sets.enumerated().map { index, set in
-            WatchSetRow(id: set.id, label: ordinals[index].workingPosition.map(String.init) ?? "W",
+            WatchSetRow(id: set.id, label: ordinals[index].badge,
                         detail: detail(set, mode: mode, unit: unit), done: set.done)
         }
     }

@@ -55,7 +55,9 @@ enum WorkoutActivityContent {
         let ordinal = SetOrdinal.ordinals(for: sets)[index]
         switch ordinal {
         case .warmup(let n): return "Warm-up \(n)/\(sets.filter(\.warmup).count)"
-        case .working(let n): return "Set \(n)/\(sets.filter { !$0.warmup }.count)"
+        case .working(let n): return "Set \(n)/\(sets.filter { $0.kind == .working }.count)"
+        case .drop: return "Drop set"
+        case .cooldown: return "Cool-down"
         }
     }
 
