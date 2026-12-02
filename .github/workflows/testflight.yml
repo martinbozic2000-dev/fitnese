@@ -172,6 +172,15 @@ jobs:
             ${{ runner.temp }}/export.log
           if-no-files-found: ignore
 
+      # Each archive on a fresh runner makes a new Apple Development certificate; the account allows only a few, so
+      # the run revokes its own (only certificates in this runner's keychain, never another project's).
+      - name: Revoke this run's development certificate
+        if: always()
+        run: |
+          if [ -f "${KEY_PATH:-}" ]; then
+            python3 scripts/revoke-run-certificate.py "$KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" || true
+          fi
+
       - name: Remove the API key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
