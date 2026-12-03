@@ -57,9 +57,7 @@ public final class WatchConnectivityLink: NSObject, WatchCommandSending {
             let payload = try WatchEnvelope.encode(state)
             try session.updateApplicationContext(payload)
             if session.isReachable {
-                session.sendMessage(payload, replyHandler: nil) { error in
-                    Self.log.notice("State message failed: \(error.localizedDescription, privacy: .public)")
-                }
+                session.sendMessage(payload, replyHandler: nil, errorHandler: Self.failureHandler("State", retry: nil))
             }
         } catch {
             Self.log.error("Sending state failed: \(error.localizedDescription, privacy: .public)")
@@ -72,11 +70,9 @@ public final class WatchConnectivityLink: NSObject, WatchCommandSending {
         guard let session, session.activationState == .activated,
               let payload = try? WatchEnvelope.encode(command) else { return false }
         if session.isReachable {
-            session.sendMessage(payload, replyHandler: nil) { [weak self] error in
-                Self.log.notice("Command message failed: \(error.localizedDescription, privacy: .public)")
-                guard !reachableOnly else { return }
-                Task { @MainActor in self?.queue(command) }
-            }
+            // Not delivered: queue it instead, unless it only made sense right now.
+            let retry: (@MainActor @Sendable () -> Void)? = reachableOnly ? nil : { [weak self] in self?.queue(command) }
+            session.sendMessage(payload, replyHandler: nil, errorHandler: Self.failureHandler("Command", retry: retry))
             return true
         }
         guard !reachableOnly else { return false }
@@ -95,6 +91,20 @@ public final class WatchConnectivityLink: NSObject, WatchCommandSending {
         }
         session.transferFile(url, metadata: [Self.fileKindKey: Self.motionKind, Self.fileNameKey: name])
         return true
+    }
+
+    /// A message's error handler. WatchConnectivity calls it on its own queue, and a closure written inside this
+    /// class's main-actor methods is main-actor-isolated: Swift 6 stops the app when it runs anywhere else (the
+    /// TestFlight crashes of builds 10 and 20, whenever a state message to the watch failed). So it is made here,
+    /// outside the actor, and hops to the main actor for `retry`.
+    nonisolated private static func failureHandler(
+        _ what: String, retry: (@MainActor @Sendable () -> Void)?
+    ) -> @Sendable (any Error) -> Void {
+        { error in
+            log.notice("\(what, privacy: .public) message failed: \(error.localizedDescription, privacy: .public)")
+            guard let retry else { return }
+            Task { @MainActor in retry() }
+        }
     }
 
     private func queue(_ command: WatchCommand) {
