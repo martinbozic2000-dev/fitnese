@@ -81,7 +81,7 @@ struct MuscleInvolvementTests {
         let shrug = Exercise(id: "shrug", name: "dumbbell shrug", bodyPart: "back", equipment: "dumbbell",
                              target: "traps", secondary: ["shoulders"])
         let w = Workout(startedAt: Date(timeIntervalSince1970: 0), name: "W", entries: [
-            WorkoutEntry(exerciseId: "shrug", sets: InsightsFixture.sets(3)),
+            WorkoutEntry(exerciseId: "shrug", sets: InsightsFixture.sets(3, rir: 1)),
         ])
         let loads = MuscleLoads.of(w) { _ in shrug }
         #expect(loads[.traps] == MuscleLoads.Load(sets: 3, load: 3))

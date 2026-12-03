@@ -116,8 +116,8 @@ export async function getTrainingInsights(
       'Hard sets = done, non-warm-up, non-cardio sets; an exercise counts 1 set for its target muscle and 0.5 ' +
       'for each secondary muscle. Recovery: load = effective hard sets = set effort × how hard the movement ' +
       "works the muscle (1 prime mover, 0.5 synergist, 0.25 helper, read from the exercise's movement pattern); " +
-      "effort comes from logged RIR/RPE, else from the set's reps against that day's best set (Epley 1RM), so " +
-      'ramp-up sets count in part. A session leaves fatigue 0.95 × (1 − e^(−1.4 × load/4)) fading as ' +
+      "effort comes from logged RIR/RPE (failure 1.15, RIR 1 = 1), else from the set's reps against that day's " +
+      'best set (Epley 1RM; unrated sets at the top weight are taken to failure), so ramp-up sets count in part. A session leaves fatigue 0.95 × (1 − e^(−1.4 × load/4)) fading as ' +
       '(1 − t/T)^1.5 over T = 48 h × (0.4 + 0.6 × load/4) (20–96 h), × 0.75 for arms, delts, traps, calves and ' +
       'abs or × 1.25 for quads, hamstrings, glutes and lower back, plus short-lived tiredness (0.6 of it, ' +
       'halving every 3 h); sessions ' +

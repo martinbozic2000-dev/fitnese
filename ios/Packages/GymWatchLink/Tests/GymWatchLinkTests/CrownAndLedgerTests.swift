@@ -35,12 +35,39 @@ import Testing
     @Test func survivesFloatDrift() {
         // 61.235 kg → lb → back produces values like 134.99999999; still one clean step.
         #expect(CrownStepper.weight(134.999_999_9, steppedBy: 1, grid: barbellLb) == 145)
-        #expect(CrownStepper.weight(0.1 + 0.2, steppedBy: 1, grid: WatchLoadGrid(unit: .kg, step: 0.1, offset: 0))
+        #expect(CrownStepper.weight(0.1 + 0.2, steppedBy: 1, grid: WatchLoadGrid(unit: .lb, step: 0.1, offset: 0))
             .isApproximately(0.4))
     }
 
+    // Owner, 2026-12-03: in kg 1 kg at a time up to 20 kg, then 2.5 kg, whatever the exercise.
+    @Test func kilogramsGoByOneUpToTwentyThenByTwoAndAHalf() {
+        let machine = WatchLoadGrid(unit: .kg, step: 5, offset: 0)
+        #expect(CrownStepper.weight(12, steppedBy: 1, grid: machine) == 13)
+        #expect(CrownStepper.weight(12, steppedBy: -1, grid: machine) == 11)
+        #expect(CrownStepper.weight(18, steppedBy: 3, grid: machine) == 22.5) // 19, 20, 22.5
+        #expect(CrownStepper.weight(20, steppedBy: 1, grid: machine) == 22.5)
+        #expect(CrownStepper.weight(22.5, steppedBy: -1, grid: machine) == 20)
+        #expect(CrownStepper.weight(20, steppedBy: -1, grid: machine) == 19)
+        #expect(CrownStepper.weight(25, steppedBy: -3, grid: machine) == 19) // 22.5, 20, 19
+        #expect(CrownStepper.weight(100, steppedBy: 1, grid: barbellKg) == 102.5)
+        #expect(CrownStepper.weight(1, steppedBy: -3, grid: machine) == 0)
+    }
+
+    @Test func anOffLadderKilogramWeightSnapsInTheCrownsDirection() {
+        let grid = WatchLoadGrid(unit: .kg, step: 2, offset: 0)
+        #expect(CrownStepper.weight(7.5, steppedBy: 1, grid: grid) == 8)
+        #expect(CrownStepper.weight(7.5, steppedBy: -1, grid: grid) == 7)
+        #expect(CrownStepper.weight(19.5, steppedBy: 1, grid: grid) == 20)
+        #expect(CrownStepper.weight(20.34, steppedBy: 1, grid: grid) == 22.5)
+        #expect(CrownStepper.weight(20.34, steppedBy: -1, grid: grid) == 20)
+        #expect(CrownStepper.weight(47.46, steppedBy: 1, grid: grid) == 47.5) // 104.6 lb dumbbells
+        #expect(CrownStepper.weight(47.46, steppedBy: -1, grid: grid) == 45)
+        #expect(CrownStepper.weight(47.46, steppedBy: 0, grid: grid) == 47.46)
+        #expect(CrownStepper.weight(19.999_999_9, steppedBy: 1, grid: grid) == 22.5) // float drift: on 20
+    }
+
     @Test func aZeroStepGridNeverMoves() {
-        #expect(CrownStepper.weight(40, steppedBy: 3, grid: WatchLoadGrid(unit: .kg, step: 0, offset: 0)) == 40)
+        #expect(CrownStepper.weight(40, steppedBy: 3, grid: WatchLoadGrid(unit: .lb, step: 0, offset: 0)) == 40)
     }
 
     @Test func repsStayInRange() {

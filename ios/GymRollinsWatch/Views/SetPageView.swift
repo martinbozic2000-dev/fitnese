@@ -85,7 +85,7 @@ struct SetRowView: View {
     }
 }
 
-/// The set to log: "» Serija 2", kg × reps (tap one, turn the Digital Crown) and ✓.
+/// The set to log: "» Serija 2", kg and reps with − / + (or tap one and turn the Digital Crown) and ✓.
 struct CurrentSetCard: View {
     @Environment(WatchAppModel.self) private var app
     let next: WatchNextSet
@@ -118,7 +118,8 @@ struct CurrentSetCard: View {
     }
 }
 
-/// Weight × reps with the Digital Crown, and ✓.
+/// Weight and reps, each with − and + beside it (owner, 2026-12-03) and on the Digital Crown (tap a value to pick
+/// which one the crown turns), then ✓.
 struct SetEditor: View {
     enum Field: Hashable { case weight, reps }
 
@@ -131,17 +132,17 @@ struct SetEditor: View {
     @State private var lastDetent = 0
 
     var body: some View {
-        HStack(spacing: 4) {
-            value("\(app.workout.reps ?? next.reps)", unit: "pon.", field: .reps)
-            Text("\u{00D7}").foregroundStyle(.secondary)
-            value(WatchFormat.weight(app.workout.weight ?? next.weight), unit: next.grid.unit.rawValue, field: .weight)
+        VStack(spacing: 4) {
+            stepperRow(.weight, text: WatchFormat.weight(app.workout.weight ?? next.weight),
+                       unit: next.grid.unit.rawValue)
+            stepperRow(.reps, text: "\(app.workout.reps ?? next.reps)", unit: "pon.")
             Button {
                 app.workout.logSet()
             } label: {
-                Image(systemName: app.workout.isLogging ? "hourglass" : "checkmark")
-                    .font(.body.weight(.black))
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(WatchTheme.accent))
+                Label("Potrdi", systemImage: app.workout.isLogging ? "hourglass" : "checkmark")
+                    .font(.body.weight(.bold))
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .background(Capsule().fill(WatchTheme.accent))
                     .foregroundStyle(.white)
             }
             .buttonStyle(.plain)
@@ -154,6 +155,37 @@ struct SetEditor: View {
                               isContinuous: true, isHapticFeedbackEnabled: true)
         .onChange(of: crown) { _, value in turn(to: value) }
         .onAppear { crownFocused = true }
+    }
+
+    private func stepperRow(_ field: Field, text: String, unit: String) -> some View {
+        HStack(spacing: 4) {
+            stepButton("minus", field: field, steps: -1)
+            value(text, unit: unit, field: field)
+            stepButton("plus", field: field, steps: 1)
+        }
+    }
+
+    /// − / +: one step of the value beside it (the crown's step), which the crown then turns too.
+    private func stepButton(_ symbol: String, field: Field, steps: Int) -> some View {
+        Button {
+            self.field = field
+            crownFocused = true
+            step(field, by: steps)
+        } label: {
+            Image(systemName: symbol)
+                .font(.body.weight(.bold))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Color.white.opacity(0.16)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Self.stepLabel(field, steps: steps))
+    }
+
+    private static func stepLabel(_ field: Field, steps: Int) -> String {
+        switch field {
+        case .weight: steps > 0 ? "Več teže" : "Manj teže"
+        case .reps: steps > 0 ? "Ponovitev več" : "Ponovitev manj"
+        }
     }
 
     private func value(_ text: String, unit: String, field: Field) -> some View {
@@ -177,12 +209,16 @@ struct SetEditor: View {
         .accessibilityHint("Zavrti kronico za spremembo")
     }
 
-    /// One crown detent = one grid step (weight) or one rep.
+    /// One crown detent = one weight step (in kg 1 kg up to 20 kg, then 2.5 kg; `CrownStepper`) or one rep.
     private func turn(to value: Double) {
         let detent = Int(value.rounded())
         let steps = detent - lastDetent
         guard steps != 0 else { return }
         lastDetent = detent
+        step(field, by: steps)
+    }
+
+    private func step(_ field: Field, by steps: Int) {
         switch field {
         case .weight: app.workout.stepWeight(by: steps)
         case .reps: app.workout.stepReps(by: steps)

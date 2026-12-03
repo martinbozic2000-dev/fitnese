@@ -198,10 +198,14 @@ export function isHard(s: InsightSet): boolean {
 
 export const loggedRIR = (s: InsightSet): number | null => s.rir ?? (s.rpe != null ? 10 - s.rpe : null)
 
-/** HardSets.effort(rir:): RIR 0–1 → 1, 2 → 0.9, 3 → 0.75, 4 → 0.6, 5 → 0.5, 6–7 → 0.35, 8–9 → 0.2, 10+ → 0.1. */
+/** A set to failure, against 1 for a set one rep short of it. */
+export const FAILURE_EFFORT = 1.15
+
+/** HardSets.effort(rir:): RIR 0 → 1.15, 1 → 1, 2 → 0.9, 3 → 0.75, 4 → 0.6, 5 → 0.5, 6–7 → 0.35, 8–9 → 0.2, 10+ → 0.1. */
 export function effortOfRIR(rir: number): number {
   const band = Math.floor(Math.max(0, rir))
-  if (band < 2) return 1
+  if (band < 1) return FAILURE_EFFORT
+  if (band === 1) return 1
   if (band === 2) return 0.9
   if (band === 3) return 0.75
   if (band === 4) return 0.6
@@ -223,24 +227,25 @@ export function effortOfShare(share: number): number {
   return 0.1
 }
 
-/** HardSets.effort: from a logged RIR/RPE, else 1. */
+/** HardSets.effort: from a logged RIR/RPE, else as a top set (to failure). */
 export function effort(s: InsightSet): number {
-  const rir = loggedRIR(s)
-  return rir == null ? 1 : effortOfRIR(rir)
+  return effortOfRIR(loggedRIR(s) ?? ASSUMED_TOP_SET_RIR)
 }
 
-export const ASSUMED_TOP_SET_RIR = 1
+/** RIR a set without one is taken to have had at the exercise's top weight: the owner trains to failure. */
+export const ASSUMED_TOP_SET_RIR = 0
+export const TOP_WEIGHT_SHARE = 0.975
 export const WORKING_SET_SHARE = 0.9
-export const WORKING_SET_MAX_RIR = 2
+export const WORKING_SET_MAX_RIR = 1
 const epley = (kg: number, reps: number) => kg * (1 + reps / 30)
 const epleyReps = (oneRepMax: number, kg: number) => 30 * (oneRepMax / kg - 1)
 
 /**
  * HardSets.efforts: each hard set's effort. A set without RIR is judged against the exercise's strength that
  * session (Epley 1RM from logged sets' reps + RIR and every set's reps, else the best set at RIR 1): its RIR is the
- * reps its weight allows minus the reps done, at most 2 within 90 % of the heaviest weight, and it counts by that
- * or by the share of the possible reps done, whichever is harder. A drop set without RIR is taken to failure;
- * unweighted or timed sets count fully.
+ * reps its weight allows minus the reps done (0 at the top weight when no RIR was logged for the exercise, at most
+ * 1, or the lowest logged RIR, within 90 % of it), and it counts by that or by the share of the possible reps done,
+ * whichever is harder. A drop set without RIR is taken to failure; unweighted or timed sets count as top sets.
  */
 export function efforts(sets: InsightSet[]): number[] {
   const kg = (s: InsightSet) => s.w_kg ?? 0
@@ -258,13 +263,17 @@ export function efforts(sets: InsightSet[]): number[] {
     capacity = Math.max(Math.max(...logged), done.length > 0 ? Math.max(...done) : 0)
   }
   const heaviest = weighted.length > 0 ? Math.max(...weighted.map(kg)) : 0
+  const loggedRIRs = weighted.map(loggedRIR).filter((r): r is number => r != null)
+  const lowestLogged = loggedRIRs.length > 0 ? Math.min(...loggedRIRs) : null
+  const workingCap = Math.max(WORKING_SET_MAX_RIR, lowestLogged ?? 0)
   return sets.map((s) => {
     const rir = loggedRIR(s)
     if (rir != null) return effortOfRIR(rir)
-    if (s.style === 'drop') return 1
-    if (capacity == null || kg(s) <= 0 || s.r <= 0) return 1
+    if (s.style === 'drop') return FAILURE_EFFORT
+    if (capacity == null || kg(s) <= 0 || s.r <= 0) return effort(s)
     let est = Math.max(0, epleyReps(capacity, kg(s)) - s.r)
-    if (kg(s) >= WORKING_SET_SHARE * heaviest) est = Math.min(est, WORKING_SET_MAX_RIR)
+    if (kg(s) >= WORKING_SET_SHARE * heaviest) est = Math.min(est, workingCap)
+    if (lowestLogged == null && kg(s) >= TOP_WEIGHT_SHARE * heaviest) est = Math.min(est, ASSUMED_TOP_SET_RIR)
     return Math.max(effortOfRIR(est), effortOfShare(s.r / (s.r + est)))
   })
 }

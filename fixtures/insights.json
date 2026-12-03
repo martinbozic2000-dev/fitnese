@@ -452,9 +452,9 @@
    ],
    "expected": {
     "recovery": {
-     "chest": 62,
-     "shoulders": 86,
-     "triceps": 86
+     "chest": 57,
+     "shoulders": 84,
+     "triceps": 84
     },
     "weekly_sets": {
      "chest": 6,
@@ -638,7 +638,7 @@
    ],
    "expected": {
     "recovery": {
-     "chest": 70,
+     "chest": 69,
      "shoulders": 90,
      "triceps": 90
     },
@@ -835,15 +835,15 @@
    ],
    "expected": {
     "recovery": {
-     "chest": 65,
-     "shoulders": 88,
-     "upper_back": 85,
-     "lats": 69,
-     "biceps": 57,
-     "triceps": 88,
-     "forearms": 79,
-     "glutes": 99,
-     "quads": 85
+     "chest": 63,
+     "shoulders": 87,
+     "upper_back": 82,
+     "lats": 64,
+     "biceps": 52,
+     "triceps": 87,
+     "forearms": 75,
+     "glutes": 98,
+     "quads": 81
     },
     "weekly_sets": {
      "chest": 4,

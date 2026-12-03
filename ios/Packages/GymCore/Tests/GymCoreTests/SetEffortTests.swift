@@ -71,8 +71,9 @@ import Testing
         let rated = workout.updatingSet(entryId: entry.id, setId: entry.sets[0].id) {
             $0.with(rir: SetEffort.toggled($0.rir, tapping: 3))
         }
-        #expect(MuscleLoads.of(workout, exercise: InsightsFixture.lookup)[.chest]?.load == 2)
-        // 0.75 for the rated set; the other 60×8, judged against it, is a working set at RIR 2 (0.9).
-        #expect(MuscleLoads.of(rated, exercise: InsightsFixture.lookup)[.chest]?.load == 1.65)
+        // Unrated: both taken to failure (1.15 each).
+        #expect(MuscleLoads.of(workout, exercise: InsightsFixture.lookup)[.chest]?.load == 2.3)
+        // 0.75 for the rated set; the other 60×8, judged against it, had 3 reps left too.
+        #expect(MuscleLoads.of(rated, exercise: InsightsFixture.lookup)[.chest]?.load == 1.5)
     }
 }

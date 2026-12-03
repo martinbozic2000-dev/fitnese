@@ -15,16 +15,18 @@ public enum HardSets {
 
     /// Effort multiplier from a logged RIR/RPE; 1 when neither was logged (a plain set counts as hard).
     public static func effort(_ set: WorkoutSet) -> Double {
-        loggedRIR(set).map(effort(rir:)) ?? 1
+        effort(rir: loggedRIR(set) ?? assumedTopSetRIR)
     }
 
     /// How much a set at `rir` reps in reserve tires (and trains) its muscles. Sets near failure count fully; far
     /// from it they count little (Refalo et al. 2023, Robinson et al. 2024: stimulus and fatigue fall off past
-    /// ~5 RIR). Fractions round down to the harder band.
-    /// RIR 0–1 → 1.0, 2 → 0.9, 3 → 0.75, 4 → 0.6, 5 → 0.5, 6–7 → 0.35, 8–9 → 0.2, 10+ → 0.1.
+    /// ~5 RIR), and a set to failure costs more than one a rep short of it (Morán-Navarro et al. 2017: failure
+    /// considerably lengthens recovery). Fractions round down to the harder band.
+    /// RIR 0 → 1.15, 1 → 1.0, 2 → 0.9, 3 → 0.75, 4 → 0.6, 5 → 0.5, 6–7 → 0.35, 8–9 → 0.2, 10+ → 0.1.
     public static func effort(rir: Double) -> Double {
         switch max(0, rir).rounded(.down) {
-        case ..<2: return 1
+        case ..<1: return failureEffort
+        case 1: return 1
         case 2: return 0.9
         case 3: return 0.75
         case 4: return 0.6
@@ -35,13 +37,18 @@ public enum HardSets {
         }
     }
 
-    /// RIR the top set is assumed to have had when the owner logged none for an exercise.
-    public static let assumedTopSetRIR = 1.0
-    /// Sets within this share of the exercise's heaviest weight are working sets: their estimated RIR is at most
-    /// `workingSetMaxRIR`, because earlier sets tire the later ones (45×10 then 45×8 is two hard sets, though the
-    /// 1RM comparison would call the second one easy).
+    /// A set to failure, against 1 for a set one rep short of it.
+    public static let failureEffort = 1.15
+    /// RIR a set without one is taken to have had at the exercise's top weight (owner, 2026-12-03: nearly every set
+    /// goes to failure, the ones at one weight all of them).
+    public static let assumedTopSetRIR = 0.0
+    /// With no RIR logged for the exercise, every set within this share of its heaviest weight is such a top set:
+    /// repeating a weight loses reps to fatigue (25×16, 12, 10), not to holding back.
+    public static let topWeightShare = 0.975
+    /// Sets within this share of the heaviest weight are working sets: their estimated RIR is at most
+    /// `workingSetMaxRIR` (or the lowest RIR the owner logged for the exercise, when that is more).
     public static let workingSetShare = 0.9
-    public static let workingSetMaxRIR = 2.0
+    public static let workingSetMaxRIR = 1.0
 
     /// How much of the reps a set could have had it did (`reps / (reps + RIR)`), as effort: fatigue follows the share
     /// of the possible reps done, not only the reps left (Morán-Navarro et al. 2017: half the possible reps recover
@@ -64,10 +71,10 @@ public enum HardSets {
     /// RIR (often only the last one does), so a set without one is judged against the exercise's strength that
     /// session: an Epley 1RM from its logged sets (reps + RIR), and at least from every set's own reps (it can't be
     /// stronger than what was done), else from the best set at `assumedTopSetRIR`. Its RIR is then the reps that
-    /// weight allows minus the reps done (at most `workingSetMaxRIR` near the top weight), and it counts by that or
-    /// by the share of the possible reps done, whichever is harder, so ramp-up sets (60×11, 80×9 before 100×8) count
-    /// in part. A drop set without RIR is taken to failure. Unweighted or timed sets keep
-    /// `effort(_:)`.
+    /// weight allows minus the reps done (`assumedTopSetRIR` at the top weight, at most `workingSetMaxRIR` near it),
+    /// and it counts by that or by the share of the possible reps done, whichever is harder, so ramp-up sets (60×11,
+    /// 80×9 before 100×8, which can't have been near failure) count in part. A drop set without RIR is taken to
+    /// failure. Unweighted or timed sets keep `effort(_:)`.
     public static func efforts(_ sets: [WorkoutSet]) -> [Double] {
         let weighted = sets.filter { $0.weightKg > 0 && $0.reps > 0 }
         let logged = weighted.compactMap { set in
@@ -78,12 +85,15 @@ public enum HardSets {
             ? weighted.map { OneRepMax.epley($0.weightKg, reps: Double($0.reps) + assumedTopSetRIR) }.max()
             : max(logged.max() ?? 0, done.max() ?? 0)
         let heaviest = weighted.map(\.weightKg).max() ?? 0
+        let lowestLogged = weighted.compactMap(loggedRIR).min()
+        let workingCap = max(workingSetMaxRIR, lowestLogged ?? 0)
         return sets.map { set in
             if let rir = loggedRIR(set) { return effort(rir: rir) }
-            if set.style == .drop { return 1 }
-            guard let capacity, set.weightKg > 0, set.reps > 0 else { return 1 }
+            if set.style == .drop { return failureEffort }
+            guard let capacity, set.weightKg > 0, set.reps > 0 else { return effort(set) }
             var rir = max(0, OneRepMax.epleyReps(capacity, weight: set.weightKg) - Double(set.reps))
-            if set.weightKg >= workingSetShare * heaviest { rir = min(rir, workingSetMaxRIR) }
+            if set.weightKg >= workingSetShare * heaviest { rir = min(rir, workingCap) }
+            if lowestLogged == nil, set.weightKg >= topWeightShare * heaviest { rir = min(rir, assumedTopSetRIR) }
             // An estimated set counts by the harder reading: its reps left, or its share of the possible reps
             // (80×9 when 19 were possible is half a set's effort, not a tenth).
             return max(effort(rir: rir), effort(share: Double(set.reps) / (Double(set.reps) + rir)))

@@ -17,6 +17,9 @@ struct RecoveryModelTests {
         #expect(all.allSatisfy { $0.percent == 100 && $0.status == .fresh && $0.lastTrained == nil && $0.recoveredAt == nil })
     }
 
+    /// A set without RIR at the exercise's top weight is taken to failure.
+    private let f = HardSets.failureEffort
+
     /// Recovery % `hours` after one session with `load` on `group`.
     private func expected(load: Double, group: MuscleGroup, after hours: Double) -> Int {
         let left = RecoveryModel.remaining(RecoveryModel.sessionFatigue(load: load), elapsedHours: hours,
@@ -58,17 +61,18 @@ struct RecoveryModelTests {
     }
 
     @Test func singleSession() {
-        // 3 hard sets of bench ended 24 h ago: chest load 3 over 40.8 h; triceps and shoulders half of it.
+        // 3 sets of bench to failure ended 24 h ago: chest load 3.45 over 44 h; triceps and shoulders half of it.
         let w = F.workout("2026-09-25T08:00:00Z", [("0025", F.sets(3))])
         let r = recovery([w])
         let chest = r[.chest]!
-        #expect(chest.percent == expected(load: 3, group: .chest, after: 24))
-        #expect(chest.percent == 84)
+        #expect(chest.percent == expected(load: 3 * f, group: .chest, after: 24))
+        #expect(chest.percent == 79)
         #expect(chest.status == .recovering)
         #expect(chest.lastTrained == F.date("2026-09-25T09:00:00Z"))
-        #expect(chest.recoveredAt == F.date("2026-09-25T09:00:00Z").addingTimeInterval(40.8 * 3_600))
-        #expect(r[.triceps]!.percent == expected(load: 1.5, group: .triceps, after: 24))
-        #expect(r[.triceps]!.percent >= 99)
+        let done = F.date("2026-09-25T09:00:00Z").addingTimeInterval(48 * (0.4 + 0.6 * 3 * f / 4) * 3_600)
+        #expect(abs(chest.recoveredAt!.timeIntervalSince(done)) < 1)
+        #expect(r[.triceps]!.percent == expected(load: 1.5 * f, group: .triceps, after: 24))
+        #expect(r[.triceps]!.percent >= 97)
         #expect(r[.triceps]!.lastTrained == F.date("2026-09-25T09:00:00Z"))
         #expect(r[.biceps]!.percent == 100)
     }
@@ -76,7 +80,7 @@ struct RecoveryModelTests {
     @Test func rightAfterAHeavySessionTheMuscleIsNearlySpent() {
         let w = F.workout("2026-09-26T07:00:00Z", [("0025", F.sets(12))]) // ended 1 h ago
         let chest = recovery([w])[.chest]!
-        #expect(chest.percent == expected(load: 12, group: .chest, after: 1))
+        #expect(chest.percent == expected(load: 12 * f, group: .chest, after: 1))
         #expect(chest.percent < 10)
         #expect(chest.status == .fatigued)
         #expect(chest.recoveredAt == F.date("2026-09-26T08:00:00Z").addingTimeInterval(96 * 3_600))
@@ -94,10 +98,10 @@ struct RecoveryModelTests {
         let a = F.workout("2026-09-25T08:00:00Z", [("0025", F.sets(3))])
         let b = F.workout("2026-09-26T07:00:00Z", [("0662", F.sets(3, kg: 0, reps: 20))]) // push-ups, 1 h ago
         let chest = recovery([a, b])[.chest]!
-        let left = (1 - Double(expected(load: 3, group: .chest, after: 24)) / 100)
-        let fresh = (1 - Double(expected(load: 3, group: .chest, after: 1)) / 100)
+        let left = (1 - Double(expected(load: 3 * f, group: .chest, after: 24)) / 100)
+        let fresh = (1 - Double(expected(load: 3 * f, group: .chest, after: 1)) / 100)
         #expect(abs(chest.percent - Int((100 * (1 - left) * (1 - fresh)).rounded())) <= 1)
-        #expect(chest.percent < expected(load: 3, group: .chest, after: 1))
+        #expect(chest.percent < expected(load: 3 * f, group: .chest, after: 1))
         #expect(chest.lastTrained == F.date("2026-09-26T08:00:00Z"))
         let many = (0..<4).map { _ in F.workout("2026-09-26T07:00:00Z", [("0025", F.sets(6))]) }
         let tired = recovery(many)[.chest]!.percent
@@ -106,7 +110,7 @@ struct RecoveryModelTests {
 
     @Test func bodyweightSetsLoadLikeAnyOther() {
         let w = F.workout("2026-09-25T08:00:00Z", [("0662", F.sets(3, kg: 0, reps: 20))])
-        #expect(recovery([w])[.chest]!.percent == 84)
+        #expect(recovery([w])[.chest]!.percent == 79)
     }
 
     @Test func cardioWarmupsAndFutureWorkoutsDontFatigue() {
@@ -141,10 +145,10 @@ struct RecoveryModelTests {
         // Bench and pull-downs 12 h ago: chest and lats are mid-recovery, the arms that helped well ahead.
         let w = F.workout("2026-09-25T20:00:00Z", [("0025", F.sets(4)), ("0198", F.sets(4))])
         let r = recovery([w])
-        #expect(r[.chest]!.percent == expected(load: 4, group: .chest, after: 12))
-        #expect(r[.lats]!.percent == expected(load: 4, group: .lats, after: 12))
-        #expect(r[.triceps]!.percent == expected(load: 2, group: .triceps, after: 12))
-        #expect(r[.biceps]!.percent == expected(load: 2, group: .biceps, after: 12))
+        #expect(r[.chest]!.percent == expected(load: 4 * f, group: .chest, after: 12))
+        #expect(r[.lats]!.percent == expected(load: 4 * f, group: .lats, after: 12))
+        #expect(r[.triceps]!.percent == expected(load: 2 * f, group: .triceps, after: 12))
+        #expect(r[.biceps]!.percent == expected(load: 2 * f, group: .biceps, after: 12))
         #expect(r[.biceps]!.percent - r[.lats]!.percent >= 20)
         #expect(r[.triceps]!.percent - r[.chest]!.percent >= 20)
     }
@@ -152,7 +156,7 @@ struct RecoveryModelTests {
     @Test func missingEndUsesStart() {
         let w = Workout(startedAt: F.date("2026-09-25T09:00:00Z"), name: "W",
                         entries: [WorkoutEntry(exerciseId: "0025", sets: F.sets(3))])
-        #expect(recovery([w])[.chest]!.percent == 84)
+        #expect(recovery([w])[.chest]!.percent == 79)
     }
 
     @Test func statusBands() {

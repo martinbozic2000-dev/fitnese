@@ -99,8 +99,8 @@ test('taxonomy: bench is chest + half triceps/shoulders; cardio works nothing; c
 test('effort bands and recovery hours match GymCore', () => {
   const set = (rir?: number, rpe?: number) => ({ r: 8, done: true, warmup: false, rir, rpe })
   assertEquals([undefined, 0, 1, 2, 2.5, 3, 4, 5, 6, 9, 24].map((r) => effort(set(r))), [
-    1,
-    1,
+    1.15,
+    1.15,
     1,
     0.9,
     0.9,
@@ -124,10 +124,11 @@ test('effort bands and recovery hours match GymCore', () => {
 test('sets without RIR are judged against the exercise that day (HardSets.efforts)', () => {
   const s = (w_kg: number, r: number, rir?: number, style?: 'drop') => ({ w_kg, r, done: true, warmup: false, rir, style })
   assertEquals(efforts([s(60, 11), s(80, 9), s(100, 8, 1)]), [0.2, 0.5, 1])
-  assertEquals(efforts([s(55, 10), s(60, 10), s(65, 10)]), [0.5, 0.9, 1])
-  assertEquals(efforts([s(45, 10), s(45, 8)]), [1, 0.9])
-  assertEquals(efforts([s(100, 8, 1), s(60, 10, undefined, 'drop')]), [1, 1])
-  assertEquals(efforts([s(0, 12)]), [1])
+  assertEquals(efforts([s(55, 10), s(60, 10), s(65, 10)]), [0.6, 1, 1.15])
+  assertEquals(efforts([s(25, 16), s(25, 12), s(25, 10)]), [1.15, 1.15, 1.15])
+  assertEquals(efforts([s(60, 8, 3), s(60, 8)]), [0.75, 0.75])
+  assertEquals(efforts([s(100, 8, 1), s(60, 10, undefined, 'drop')]), [1, 1.15])
+  assertEquals(efforts([s(0, 12)]), [1.15])
   assertEquals(efforts([s(60, 8, 3)]), [0.75])
 })
 

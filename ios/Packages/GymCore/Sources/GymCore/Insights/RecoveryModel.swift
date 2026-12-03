@@ -39,8 +39,8 @@ public struct MuscleRecovery: Equatable, Sendable, Identifiable {
 /// Recovery per muscle group from recent workouts. Pure and deterministic (`now` is injected).
 ///
 /// Per workout (at `endedAt ?? startedAt`) and group, `load` = Σ set effort × how hard the movement works the group
-/// (`HardSets.efforts`, `MuscleInvolvement`): effective hard sets. With `x = load / 4` (four hard sets are a full
-/// session for a muscle) a session leaves
+/// (`HardSets.efforts`, `MuscleInvolvement`): effective hard sets, a set to failure counting 1.15. With
+/// `x = load / 4` (four hard sets are a full session for a muscle) a session leaves
 /// - lasting fatigue `0.95 × (1 − e^(−1.4x))` (0.72 after a full session; more sets add less and less) that fades as
 ///   `(1 − t / T)^1.5` over `T = clamp(48 × (0.4 + 0.6x), 20, 96) h × rate`: 48 h for a full session, 0.75 of that
 ///   for the small, quick groups (arms, delts, traps, calves, abs), 1.25 for the big leg groups and the lower back;

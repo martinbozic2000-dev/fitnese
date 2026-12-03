@@ -67,10 +67,10 @@ test('get_training_insights: recovery, fresh, limited legs from the limits note'
   const out = json(await getTrainingInsights(await ctx(), {}))
   const byMuscle = Object.fromEntries(out.recovery.map((r: { muscle: string }) => [r.muscle, r]))
   assertEquals(out.recovery.length, 16)
-  assertEquals(byMuscle.chest.recovered_pct, 62) // 3 hard sets 12 h ago, fading over 40.8 h
+  assertEquals(byMuscle.chest.recovered_pct, 57) // 3 sets to failure (unrated) 12 h ago, fading over 44 h
   assertEquals(byMuscle.chest.status, 'recovering')
   assertEquals(byMuscle.chest.last_trained, '2026-09-25T21:00:00.000Z')
-  assertEquals(byMuscle.triceps.recovered_pct, 86) // a synergist (half the load), quick to recover
+  assertEquals(byMuscle.triceps.recovered_pct, 84) // a synergist (half the load), quick to recover
   assertEquals(byMuscle.lats.recovered_pct, 100)
   assertEquals(byMuscle.lats.last_trained, null)
   assertEquals(byMuscle.quads.limited_by_injury_note, true) // "ankle sprain: no leg loading"
