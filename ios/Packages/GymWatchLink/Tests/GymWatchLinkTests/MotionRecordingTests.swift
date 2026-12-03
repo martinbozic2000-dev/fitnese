@@ -43,6 +43,16 @@ import Testing
         #expect(abs(decoded.endedAt.timeIntervalSince(Self.start) - decoded.duration) < 0.000_01)
     }
 
+    @Test func anAirPodsRecordingSaysSoAndAnOlderHeaderReadsAsTheWatchs() throws {
+        let head = MotionRecordingHeader(workoutId: UUID(), startedAt: Self.start,
+                                         source: MotionRecordingHeader.airPodsSource)
+        let decoded = try MotionRecordingCodec.decode(try Self.file(head, [Self.sample(0, 1)]))
+        #expect(decoded.header.source == "airpods")
+        #expect(decoded.header == head)
+        // A header written before `source` existed has none: the watch's own motion.
+        #expect(try MotionRecordingCodec.decode(try Self.file(Self.header(), [])).header.source == nil)
+    }
+
     @Test func eachSampleTakesTwentyTwoBytes() throws {
         let headerSize = try MotionRecordingCodec.encode(header: Self.header()).count
         let data = try Self.file(Self.header(), (0..<7).map { Self.sample(Double($0), 1) })

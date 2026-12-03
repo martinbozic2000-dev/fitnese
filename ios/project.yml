@@ -148,7 +148,8 @@ targets:
           Fitnese saves the workouts you do with your Apple Watch, with heart rate and active energy, to Apple
           Health.
         NSMotionUsageDescription: >-
-          Fitnese records your wrist's motion during a workout so it can learn to count your reps.
+          Fitnese records your wrist's motion, and your head's when AirPods are connected, during a workout so it
+          can learn to count your reps.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).watchkitapp

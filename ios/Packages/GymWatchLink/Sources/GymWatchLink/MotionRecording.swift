@@ -57,10 +57,15 @@ public struct MotionRecordingHeader: Codable, Sendable, Equatable {
     /// "left" / "right": the wrist the watch is on, and the side of the crown.
     public let wrist: String?
     public let crown: String?
+    /// What moved: nil for the watch itself, "airpods" for the head (AirPods connected to the watch, recorded next to
+    /// the watch's own file with the same `workoutId` and `startedAt`; in the headphones' axes).
+    public let source: String?
+
+    public static let airPodsSource = "airpods"
 
     public init(version: Int = MotionRecordingFormat.version, recordingId: UUID = UUID(), workoutId: UUID?,
                 startedAt: Date, sampleRate: Double = MotionRecordingFormat.sampleRate, device: String? = nil,
-                wrist: String? = nil, crown: String? = nil) {
+                wrist: String? = nil, crown: String? = nil, source: String? = nil) {
         self.version = version
         self.recordingId = recordingId
         self.workoutId = workoutId
@@ -69,6 +74,7 @@ public struct MotionRecordingHeader: Codable, Sendable, Equatable {
         self.device = device
         self.wrist = wrist
         self.crown = crown
+        self.source = source
     }
 
     /// The recording's file name: "<recordingId>.fnmo".
