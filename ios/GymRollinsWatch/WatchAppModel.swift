@@ -4,12 +4,14 @@ import Observation
 import WatchKit
 
 /// Wires the watch app together (plan 17): WatchConnectivity → `WatchWorkoutModel` (what the screens show), the
-/// HealthKit session (`WorkoutRecorder`, driven by `WatchRecorderPolicy`), and the rest-over haptic.
+/// HealthKit session (`WorkoutRecorder`, driven by `WatchRecorderPolicy`), the rest-over haptic, and the motion
+/// recording that runs with the session and goes to the phone when it ends.
 @MainActor
 @Observable
 final class WatchAppModel {
     let workout: WatchWorkoutModel
     let recorder = WorkoutRecorder()
+    @ObservationIgnored private let motion = MotionRecorder()
     @ObservationIgnored private let link: WatchConnectivityLink
     @ObservationIgnored private var hapticTask: Task<Void, Never>?
     @ObservationIgnored private var recheckTask: Task<Void, Never>?
@@ -25,8 +27,12 @@ final class WatchAppModel {
         self.link = link
         workout = WatchWorkoutModel(sender: link)
         link.onState = { [weak self] state in self?.received(state) }
-        link.onActivated = { [weak self] in self?.workout.requestState() }
+        link.onActivated = { [weak self] in
+            self?.workout.requestState()
+            self?.sendMotionRecordings() // left over from an earlier run
+        }
         link.onReachabilityChange = { [weak self] reachable in if reachable { self?.workout.requestState() } }
+        recorder.onRunningChange = { [weak self] running in self?.followSession(running) }
         link.activate()
     }
 
@@ -78,6 +84,19 @@ final class WatchAppModel {
     }
 
     // MARK: Private
+
+    /// Motion is recorded exactly while the workout session runs.
+    private func followSession(_ running: Bool) {
+        if running {
+            motion.start(workoutId: recorder.status.workoutId)
+        } else {
+            motion.stop { [weak self] in self?.sendMotionRecordings() }
+        }
+    }
+
+    private func sendMotionRecordings() {
+        for file in motion.pendingFiles() { link.send(motionFile: file) }
+    }
 
     private func received(_ state: WatchState) {
         guard workout.receive(state) else { return } // older than what's shown: out-of-order delivery

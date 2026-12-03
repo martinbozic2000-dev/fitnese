@@ -21,6 +21,8 @@ final class WorkoutRecorder: NSObject {
     /// A start/end is in progress (the coordinator waits for it).
     private(set) var isBusy = false
     private(set) var lastError: String?
+    /// Told when a session starts (true) or ends (false), so the motion recording follows it.
+    @ObservationIgnored var onRunningChange: ((Bool) -> Void)?
 
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private var session: HKWorkoutSession?
@@ -63,6 +65,7 @@ final class WorkoutRecorder: NSObject {
             try await beginCollection(builder, at: startDate)
             status = WatchRecorderStatus(isRunning: true, workoutId: workoutId, startedAt: startDate)
             lastError = nil
+            onRunningChange?(true)
         } catch {
             Self.log.error("Workout session start failed: \(error.localizedDescription, privacy: .public)")
             lastError = "Ura ne more snemati. Dovoli Fitnese dostop do Zdravja."
@@ -85,6 +88,7 @@ final class WorkoutRecorder: NSObject {
         // Its grace for a phone state counts from now, not from its original start.
         status = WatchRecorderStatus(isRunning: true, workoutId: nil, startedAt: builder.startDate ?? Date(),
                                      unattachedSince: Date())
+        onRunningChange?(true)
     }
 
     func attach(workoutId: UUID, name: String) {
@@ -172,12 +176,14 @@ final class WorkoutRecorder: NSObject {
     }
 
     private func reset() {
+        let wasRunning = status.isRunning
         session = nil
         builder = nil
         workoutName = nil
         heartRate = nil
         activeCalories = nil
         status = .idle
+        if wasRunning { onRunningChange?(false) }
     }
 
     fileprivate func sessionEndedElsewhere() {

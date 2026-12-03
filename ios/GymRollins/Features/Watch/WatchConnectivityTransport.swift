@@ -7,7 +7,8 @@ import os
 /// background if needed) straight into its workout session when a workout starts on the phone.
 @MainActor
 final class WatchConnectivityTransport: PhoneWatchTransport {
-    private let link = WatchConnectivityLink()
+    /// Motion recordings from the watch land in `MotionRecordingStore`.
+    private let link = WatchConnectivityLink(receivedFilesDirectory: MotionRecordingStore.directory)
     private let healthStore: HKHealthStore? = HKHealthStore.isHealthDataAvailable() ? HKHealthStore() : nil
     private nonisolated static let log = Logger(subsystem: "com.rollins.gymrollins", category: "watch")
 

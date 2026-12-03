@@ -23,6 +23,8 @@ struct SettingsView: View {
     @State private var claudeLastUse: Date?
     @State private var claudeChecked = false
     @State private var showModeration = false
+    /// Watch motion recordings on this phone (read when the screen opens, not while it draws).
+    @State private var motionRecordings = 0
 
     private var isSignedIn: Bool {
         if case .signedIn = env.sync.authState { return true }
@@ -51,7 +53,10 @@ struct SettingsView: View {
         .background(Theme.background)
         .navigationTitle("Settings")
         .tint(Theme.accent)
-        .task { unit = env.profile.unit }
+        .task {
+            unit = env.profile.unit
+            motionRecordings = MotionRecordingStore.count
+        }
         .task(id: isSignedIn) { await loadClaudeLastUse() }
         .task(id: env.sharingUserId) { await env.refreshGymAdmin() }
         .sheet(item: $sharing, onDismiss: ExportService.removeExportFiles) { share in
@@ -228,6 +233,12 @@ struct SettingsView: View {
             }
             exportRow(title: "Export CSV (Fitbod format)", identifier: "settings.exportCSV") {
                 try env.exportService().writeWorkoutsCSVFile()
+            }
+            // The Apple Watch's motion recordings with their sets, for automatic rep counting.
+            if motionRecordings > 0 {
+                exportRow(title: "Izvozi gibanje ure (\(motionRecordings))", identifier: "settings.exportMotion") {
+                    try env.exportService().writeMotionExportFile()
+                }
             }
             if let exportError {
                 Text(exportError).foregroundStyle(Theme.destructive).accessibilityIdentifier("settings.export.error")

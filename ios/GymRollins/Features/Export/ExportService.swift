@@ -109,7 +109,7 @@ struct ExportService {
         }
     }
 
-    private static func freshExportURL(name: String, ext: String) throws -> URL {
+    static func freshExportURL(name: String, ext: String) throws -> URL {
         removeExportFiles()
         try FileManager.default.createDirectory(at: exportDirectory, withIntermediateDirectories: true)
         return exportDirectory.appendingPathComponent(name).appendingPathExtension(ext)
@@ -160,7 +160,7 @@ struct ExportService {
         return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
-    private static func fileTimestamp(_ date: Date) -> String {
+    static func fileTimestamp(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd-HHmmss"

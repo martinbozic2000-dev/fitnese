@@ -5,8 +5,9 @@ import WatchConnectivity
 
 /// The WatchConnectivity session, for both sides. Phone → watch: `send(state:)` (application context, latest wins, plus
 /// an immediate message when reachable). Watch → phone: `send(_:reachableOnly:)` (a message when reachable, with a
-/// queued `transferUserInfo` fallback). Payloads are decoded on WatchConnectivity's queue and handed to the main actor
-/// as Sendable values.
+/// queued `transferUserInfo` fallback), and motion recordings as files (`send(motionFile:)`), which the phone moves into
+/// `receivedFilesDirectory`. Payloads are decoded on WatchConnectivity's queue and handed to the main actor as Sendable
+/// values.
 @MainActor
 public final class WatchConnectivityLink: NSObject, WatchCommandSending {
     public var onState: ((WatchState) -> Void)?
@@ -14,12 +15,20 @@ public final class WatchConnectivityLink: NSObject, WatchCommandSending {
     public var onReachabilityChange: ((Bool) -> Void)?
     /// The session finished activating (sends before this are dropped: send the current state again).
     public var onActivated: (() -> Void)?
+    /// A motion recording arrived (phone) and was stored at this URL.
+    public var onMotionFile: ((URL) -> Void)?
     public private(set) var isReachable = false
     private let session: WCSession?
+    /// Where received motion recordings are moved (phone); nil drops them.
+    nonisolated let receivedFilesDirectory: URL?
     nonisolated static let log = Logger(subsystem: "com.rollins.gymrollins", category: "watch-link")
+    nonisolated static let fileKindKey = "kind"
+    nonisolated static let fileNameKey = "name"
+    nonisolated static let motionKind = "motion"
 
-    override public init() {
+    public init(receivedFilesDirectory: URL? = nil) {
         session = WCSession.isSupported() ? WCSession.default : nil
+        self.receivedFilesDirectory = receivedFilesDirectory
         super.init()
     }
 
@@ -72,6 +81,19 @@ public final class WatchConnectivityLink: NSObject, WatchCommandSending {
         }
         guard !reachableOnly else { return false }
         queue(command)
+        return true
+    }
+
+    /// Watch → phone: a finished motion recording, queued (delivered when the phone can take it, also after a relaunch).
+    /// The file is deleted once it is delivered. False when the session isn't up yet or the file is already on its way.
+    @discardableResult
+    public func send(motionFile url: URL) -> Bool {
+        guard let session, session.activationState == .activated else { return false }
+        let name = url.lastPathComponent
+        guard !session.outstandingFileTransfers.contains(where: { $0.file.fileURL.lastPathComponent == name }) else {
+            return false
+        }
+        session.transferFile(url, metadata: [Self.fileKindKey: Self.motionKind, Self.fileNameKey: name])
         return true
     }
 
@@ -136,6 +158,37 @@ extension WatchConnectivityLink: WCSessionDelegate {
     nonisolated public func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         let decoded = Self.decode(userInfo)
         Task { @MainActor in self.deliver(decoded) }
+    }
+
+    /// The file is only there until this returns, so it is moved here, on WatchConnectivity's queue.
+    nonisolated public func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        guard let directory = receivedFilesDirectory,
+              file.metadata?[Self.fileKindKey] as? String == Self.motionKind,
+              let name = file.metadata?[Self.fileNameKey] as? String,
+              MotionRecordingFormat.isFileName(name) else { return }
+        let destination = directory.appendingPathComponent(name)
+        do {
+            let fm = FileManager.default
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+            if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
+            try fm.moveItem(at: file.fileURL, to: destination)
+        } catch {
+            Self.log.error("Storing a motion recording failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        Task { @MainActor in self.onMotionFile?(destination) }
+    }
+
+    /// Delivered: the watch's copy goes. A failed transfer keeps the file; it is sent again later.
+    nonisolated public func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer,
+                                    error: Error?) {
+        if let error {
+            Self.log.notice("Motion transfer failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        #if os(watchOS)
+        try? FileManager.default.removeItem(at: fileTransfer.file.fileURL)
+        #endif
     }
 
     #if os(iOS)

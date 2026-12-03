@@ -203,6 +203,7 @@ final class AppEnvironment {
         }
         sync.onLocalDataReset = { [weak self] in
             ExportService.removeExportFiles() // never share a file built from the previous account's data
+            MotionRecordingStore.removeAll() // labelled with the previous account's workouts
             self?.health.localDataWasReset()
             self?.measuredMemo.reset() // the previous account's Health reads (plan 40)
             if let defaults = self?.defaults { Self.clearTodaySwitches(in: defaults) }
@@ -265,6 +266,7 @@ final class AppEnvironment {
     /// `SyncCoordinator.deleteAccount()` instead, which also deletes the account's data on the server.
     func eraseAllLocalData() throws {
         ExportService.removeExportFiles()
+        MotionRecordingStore.removeAll()
         abandonSession(); gymSharing.invalidate() // before the wipe: requests still out must not write back
         try syncStore.resetAll()
         health.reset()

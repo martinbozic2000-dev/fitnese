@@ -22,6 +22,7 @@ server/.dev.vars
 # node_modules, also when it is a symlink to another checkout's
 node_modules
 # personal data never goes in the app repo
+*.fnmo
 *.csv
 !**/Fixtures/*.csv
 # photo generation run log (scripts/generate-photos.mjs)
