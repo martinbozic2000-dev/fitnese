@@ -1,3 +1,4 @@
+import Foundation
 import GymCore
 import Testing
 @testable import GymRollins
