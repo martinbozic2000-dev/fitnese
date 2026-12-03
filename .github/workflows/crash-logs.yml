@@ -1,0 +1,56 @@
+# Reads the latest TestFlight crash reports (shared by a tester from the crash alert) through the App Store Connect
+# API and prints what crashed. Runs only from the probe-crashes branch; prints no key and no tester details.
+name: Crash logs
+
+on:
+  push:
+    branches: [probe-crashes]
+
+jobs:
+  crash-logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Write the API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          KEY="$RUNNER_TEMP/keys/AuthKey.p8"
+          python3 - "$KEY" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["ASC_KEY_P8"].replace("\r", "").strip()
+          if "BEGIN PRIVATE KEY" not in raw:
+              compact = re.sub(r"\s+", "", raw)
+              try:
+                  decoded = base64.b64decode(compact, validate=True).decode()
+              except Exception:
+                  decoded = ""
+              if "BEGIN PRIVATE KEY" in decoded:
+                  raw = decoded.strip()
+              else:
+                  lines = [compact[i:i + 64] for i in range(0, len(compact), 64)]
+                  raw = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----"
+          with open(sys.argv[1], "w") as f:
+              f.write(raw + "\n")
+          print("key file written")
+          PY
+          chmod 600 "$KEY"
+          echo "KEY_PATH=$KEY" >> "$GITHUB_ENV"
+
+      - name: Latest crash reports
+        run: |
+          BUNDLE=$(grep -m1 "APP_BUNDLE_ID" ios/Config/Base.xcconfig | sed 's/.*= *//')
+          for id in "$BUNDLE"; do
+            echo "##### $id"
+            python3 scripts/asc-crash-logs.py "$KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$id" 6 || true
+          done
+
+      - name: Remove the API key
+        if: always()
+        run: rm -f "$KEY_PATH"
