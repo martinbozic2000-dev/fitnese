@@ -11,7 +11,8 @@ enum SessionPlanner {
                       history: (String) -> [SessionResult], autoWarmups: Bool = true,
                       setOverrides: [UUID: [WorkoutSet]] = [:],
                       loads: (String) -> ListingLoads? = { _ in nil }, gymId: UUID? = nil,
-                      loadListing: (String) -> UUID? = { _ in nil }) -> Workout {
+                      loadListing: (String) -> UUID? = { _ in nil },
+                      lastSession: (String) -> (date: Date, entry: WorkoutEntry)? = { _ in nil }) -> Workout {
         let entries = routine.exercises.map { item in
             let exercise = library.exercise(item.exerciseId)
             let built: WorkoutEntry
@@ -20,7 +21,7 @@ enum SessionPlanner {
             } else {
                 built = entry(for: item, policy: item.policy ?? routine.policy, profile: profile,
                               exercise: exercise, history: history(item.exerciseId), autoWarmups: autoWarmups,
-                              loads: loads(item.exerciseId))
+                              loads: loads(item.exerciseId), last: lastSession(item.exerciseId))
             }
             return gymId == nil ? built : built.with(gymListingId: loadListing(item.exerciseId))
         }
@@ -58,10 +59,17 @@ enum SessionPlanner {
         return loads.map(suggestion.fitted(to:)) ?? suggestion
     }
 
+    /// `last`: the exercise's last session. A reps exercise then starts from it, the owner's way (`RampProgression`):
+    /// the same sets, one step heavier once its top set reached 10 reps — unless the routine's weight was set after it.
     static func entry(for item: RoutineExercise, policy: ProgressionPolicy, profile: Profile, exercise: Exercise?,
-                      history: [SessionResult], autoWarmups: Bool = true, loads: ListingLoads? = nil) -> WorkoutEntry {
+                      history: [SessionResult], autoWarmups: Bool = true, loads: ListingLoads? = nil,
+                      last: (date: Date, entry: WorkoutEntry)? = nil) -> WorkoutEntry {
         let isBarbell = exercise?.isBarbellLoaded ?? false
         let multiplier = multiplier(for: exercise)
+        if let ramp = rampSets(item: item, policy: policy, exercise: exercise, last: last) {
+            let sets = ramp.map { $0.with(multiplier: multiplier) }
+            return WorkoutEntry(exerciseId: item.exerciseId, sets: sets, supersetGroup: item.supersetGroup)
+        }
         let rounder = LoadRounding.rounder(for: exercise, profile: profile)
         let suggestion = suggestion(for: item, policy: policy, profile: profile, exercise: exercise, history: history,
                                     loads: loads)
@@ -73,6 +81,19 @@ enum SessionPlanner {
             ? WarmupGenerator.sets(workingKg: suggestion.weightKg, barKg: profile.barKg, rounder: rounder)
             : []
         return WorkoutEntry(exerciseId: item.exerciseId, sets: warmups + working, supersetGroup: item.supersetGroup)
+    }
+
+    /// The next sets from the last session (`RampProgression`), or nil to plan from the routine: no last session, not
+    /// a reps exercise, a weight fixed for today, or a routine weight set after the last session.
+    static func rampSets(item: RoutineExercise, policy: ProgressionPolicy, exercise: Exercise?,
+                         last: (date: Date, entry: WorkoutEntry)?) -> [WorkoutSet]? {
+        guard let last, item.mode == .reps, item.fixedWeightKg == nil else { return nil }
+        if let setAt = item.weightSetAt, setAt > last.date { return nil }
+        let threshold = RampProgression.threshold(repsMin: item.repsMin, reps: item.reps)
+        let increment = RampProgression.incrementKg(equipment: exercise?.equipment ?? "")
+        return RampProgression.next(last: last.entry.sets, threshold: threshold, incrementKg: increment,
+                                    repsFloor: item.repsMin ?? max(1, item.reps - 4),
+                                    progress: policy != .off)?.sets
     }
 
     /// Volume multiplier for one logged weight: custom exercises say explicitly whether they use

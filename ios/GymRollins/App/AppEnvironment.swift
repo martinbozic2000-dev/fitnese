@@ -384,7 +384,8 @@ final class AppEnvironment {
                                  history: { [workouts] in (try? workouts.history(exerciseId: $0, limit: 5)) ?? [] },
                                  autoWarmups: WarmupPreferences.autoWarmupsEnabled(defaults), setOverrides: setOverrides,
                                  loads: { gymContext?.loads(for: $0) }, gymId: currentGym?.id,
-                                 loadListing: { gymContext?.loadListingId(for: $0) })
+                                 loadListing: { gymContext?.loadListingId(for: $0) },
+                                 lastSession: { [workouts] in (try? workouts.sessions(exerciseId: $0, limit: 1))?.first })
         } ?? SessionPlanner.empty(now: now(), gymId: currentGym?.id)
         let workout = debugStartOffset(planned)
         // Today's rest (if set) goes with this workout, so a relaunch restores it too (`makeSession`).
@@ -403,7 +404,8 @@ final class AppEnvironment {
                                     history: { [workouts] in (try? workouts.history(exerciseId: $0, limit: 5)) ?? [] },
                                     autoWarmups: WarmupPreferences.autoWarmupsEnabled(defaults),
                                     loads: { gymContext?.loads(for: $0) }, gymId: currentGym?.id,
-                                    loadListing: { gymContext?.loadListingId(for: $0) })
+                                    loadListing: { gymContext?.loadListingId(for: $0) },
+                                    lastSession: { [workouts] in (try? workouts.sessions(exerciseId: $0, limit: 1))?.first })
     }
 
     func endSession() { session = nil }
