@@ -32,6 +32,7 @@ import Testing
         .extendRest(workoutId: UUID(), entryId: UUID(), restStartedAt: start, seconds: 30),
         .skipRest(workoutId: UUID(), entryId: nil, restStartedAt: start),
         .showExercise(workoutId: UUID(), fromEntryId: UUID(), direction: .previous),
+        .showEntry(workoutId: UUID(), entryId: UUID()),
         .startToday,
         .healthClaim(workoutId: UUID()),
         .healthRecorded(workoutId: UUID(), averageHeartRate: 121.5, maxHeartRate: 162),
@@ -42,6 +43,23 @@ import Testing
         let payload = try WatchEnvelope.encode(command)
         #expect(payload["type"] as? String == "command")
         #expect(try WatchEnvelope.decode(payload) == .command(command))
+    }
+
+    @Test func theExerciseListRoundTripsAndAnOlderPhonesStateHasNone() throws {
+        let entry = UUID()
+        let base = Self.sampleWorkout()
+        let workout = WatchWorkout(
+            id: base.id, name: base.name, startedAt: base.startedAt, pausedSeconds: 0, pausedAt: nil, next: base.next,
+            status: base.status, rest: nil, hasPrevious: false, hasNext: true, watchRecordsHealth: false,
+            exercises: [WatchExerciseRow(id: entry, name: "Smith Bench Press", doneSets: 1, totalSets: 3),
+                        WatchExerciseRow(id: UUID(), name: "Pull-Up", doneSets: 0, totalSets: 3)],
+            shownEntryId: entry)
+        let state = WatchState(sentAt: Self.start, workout: workout, lastEnded: nil, today: nil, healthEnabled: true)
+        #expect(try WatchEnvelope.decode(try WatchEnvelope.encode(state)) == .state(state))
+        #expect(WatchAction.showEntry(workoutId: workout.id, entryId: entry).workoutId == workout.id)
+        // A state from a phone build without the list still decodes.
+        let old = try JSONDecoder().decode(WatchWorkout.self, from: try JSONEncoder().encode(base))
+        #expect(old.exercises == nil && old.shownEntryId == nil)
     }
 
     @Test func payloadsAreWatchConnectivityPropertyListTypes() throws {

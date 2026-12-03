@@ -1,64 +1,122 @@
 import GymWatchLink
 import SwiftUI
 
-/// The middle page of a running workout: the rest on top while resting, then the shown exercise's sets — done ones with
-/// a ✓, the next one as a card (exercise name, kg × reps on the Digital Crown, ✓ logs it), the rest dimmed — and the
-/// previous / next exercise.
+/// The middle page of a running workout, one clean list like Motra's (owner, 2026-12-03): the rest on top while
+/// resting, then every exercise in order. The shown one is open: its done sets with a green ✓, the next one as a card
+/// (tap it to change reps or weight, ✓ logs it as it stands), the rest dimmed, and "+ Serija". The other exercises
+/// are a name with a dash per set; a tap shows that one.
 struct SetPageView: View {
     @Environment(WatchAppModel.self) private var app
     let workout: WatchWorkout
+    /// The set whose editor is open.
+    @State private var editing: EditedSet?
+
+    struct EditedSet: Identifiable { let id: UUID }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                if let rest = app.workout.runningRest { RestBanner(rest: rest) }
-                if !app.recorder.status.isRunning && !app.recorder.isBusy { NotRecordingBanner() }
-                header
-                if let rows = workout.sets, !rows.isEmpty {
-                    ForEach(rows) { row in
-                        if row.id == workout.next?.setId, let next = workout.next {
-                            CurrentSetCard(next: next, label: row.label)
-                        } else {
-                            SetRowView(row: row)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let rest = app.workout.runningRest { RestBanner(rest: rest) }
+                    if !app.recorder.status.isRunning && !app.recorder.isBusy { NotRecordingBanner() }
+                    if let exercises = workout.exercises, !exercises.isEmpty {
+                        ForEach(exercises) { exercise in
+                            if exercise.id == app.workout.shownEntryId {
+                                shownExercise(name: exercise.name).id(exercise.id)
+                            } else {
+                                ExerciseRowView(exercise: exercise) { app.workout.show(entryId: exercise.id) }
+                                    .id(exercise.id)
+                            }
                         }
+                    } else {
+                        // A phone build without the exercise list: the shown exercise only.
+                        shownExercise(name: workout.exerciseName ?? workout.next?.exerciseName ?? workout.name)
                     }
-                } else if let next = workout.next {
-                    CurrentSetCard(next: next, label: nil)
+                    if workout.next == nil {
+                        Text(workout.status).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
-                if workout.next == nil {
-                    Text(workout.status).font(.footnote).foregroundStyle(.secondary)
-                }
-                exerciseButtons
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // Another exercise is shown (a tap here, or the phone moved on): bring it to the top.
+            .onChange(of: app.workout.shownEntryId) { _, shown in
+                guard let shown else { return }
+                withAnimation { proxy.scrollTo(shown, anchor: .top) }
+            }
         }
+        .sheet(item: $editing) { set in SetEditorSheet(setId: set.id) }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            if let number = workout.exerciseNumber, let count = workout.exerciseCount {
-                Text("Vaja \(number)/\(count)").font(.caption2).foregroundStyle(.secondary)
+    /// The open exercise: its name, its sets and "+ Serija".
+    private func shownExercise(name: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.headline).lineLimit(2).minimumScaleFactor(0.85)
+                .padding(.top, 2)
+            if let rows = workout.sets, !rows.isEmpty {
+                ForEach(rows) { row in
+                    if row.id == workout.next?.setId, let next = workout.next {
+                        NextSetCard(next: next, label: row.label) { editing = EditedSet(id: next.setId) }
+                    } else {
+                        SetRowView(row: row)
+                    }
+                }
+            } else if let next = workout.next {
+                NextSetCard(next: next, label: nil) { editing = EditedSet(id: next.setId) }
             }
-            Text(workout.exerciseName ?? workout.next?.exerciseName ?? workout.name)
-                .font(.headline)
-                .lineLimit(2)
+            Button { app.workout.addSet() } label: {
+                Label("Serija", systemImage: "plus")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 30)
+                    .background(Capsule().fill(Color.white.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
+            .disabled(app.workout.shownEntryId == nil)
+            .accessibilityLabel("Dodaj serijo")
         }
-    }
-
-    private var exerciseButtons: some View {
-        HStack {
-            Button { app.workout.show(.previous) } label: { Image(systemName: "chevron.backward") }
-                .disabled(!app.workout.canShow(.previous))
-                .accessibilityLabel("Prejšnja vaja")
-            Button { app.workout.show(.next) } label: { Image(systemName: "chevron.forward") }
-                .disabled(!app.workout.canShow(.next))
-                .accessibilityLabel("Naslednja vaja")
-        }
-        .padding(.top, 4)
+        .padding(.bottom, 4)
     }
 }
 
-/// A set that isn't next: its number (or WU / D / CD), "8 × 100 kg", and a ✓ once done.
+/// An exercise that isn't open: its name and a dash per set (green once done). A tap shows it.
+struct ExerciseRowView: View {
+    let exercise: WatchExerciseRow
+    let action: () -> Void
+
+    /// More sets than this show as "5/12".
+    private static let maxDashes = 8
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(exercise.name).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    .foregroundStyle(allDone ? .secondary : .primary)
+                    .multilineTextAlignment(.leading)
+                if exercise.totalSets > Self.maxDashes {
+                    Text("\(exercise.doneSets)/\(exercise.totalSets)").font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    HStack(spacing: 3) {
+                        ForEach(0..<exercise.totalSets, id: \.self) { index in
+                            Capsule()
+                                .fill(index < exercise.doneSets ? WatchTheme.success : Color.white.opacity(0.3))
+                                .frame(width: 12, height: 3)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(exercise.name), \(exercise.doneSets) od \(exercise.totalSets) serij")
+    }
+
+    private var allDone: Bool { exercise.totalSets > 0 && exercise.doneSets >= exercise.totalSets }
+}
+
+/// A set that isn't next: its number (or WU / D / CD), "8 × 100 kg", and a green ✓ once done.
 struct SetRowView: View {
     let row: WatchSetRow
 
@@ -74,41 +132,82 @@ struct SetRowView: View {
                 .font(.system(.body, design: .rounded).monospacedDigit())
                 .foregroundStyle(row.done ? .primary : .secondary)
             Spacer(minLength: 0)
-            if row.done {
-                Image(systemName: "checkmark").font(.footnote.weight(.black)).foregroundStyle(WatchTheme.success)
-            }
+            Image(systemName: "checkmark").font(.footnote.weight(.black))
+                .foregroundStyle(row.done ? WatchTheme.success : Color.white.opacity(0.18))
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .opacity(row.done ? 1 : 0.7)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .opacity(row.done ? 1 : 0.75)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("Serija \(row.label), \(row.detail)" + (row.done ? ", opravljena" : ""))
     }
 }
 
-/// The set to log: "» Serija 2", kg and reps with − / + (or tap one and turn the Digital Crown) and ✓.
-struct CurrentSetCard: View {
+/// The set to do: "» Serija 2", "8 × 25 kg" and ✓ (logs it as shown). A tap on the card opens the editor.
+struct NextSetCard: View {
     @Environment(WatchAppModel.self) private var app
     let next: WatchNextSet
     let label: String?
+    let onEdit: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: "chevron.forward.2")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(WatchTheme.accent)
+        HStack(spacing: 6) {
+            Button {
+                if next.canLog { onEdit() }
+            } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Label(title, systemImage: "chevron.forward.2")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text(detail)
+                        .font(.system(.title3, design: .rounded).monospacedDigit().weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if !next.canLog {
+                        Text("Zapiši na iPhonu").font(.caption2).foregroundStyle(.white.opacity(0.8))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(title), \(detail)")
+            .accessibilityHint("Odpri za spremembo ponovitev ali teže")
             if next.canLog {
-                SetEditor(next: next)
-            } else {
-                Text(next.setDetail).font(.title3.weight(.semibold))
-                Text("To serijo zapiši na iPhonu.").font(.footnote).foregroundStyle(.secondary)
+                Button { app.workout.logSet() } label: {
+                    Image(systemName: app.workout.isLogging ? "hourglass" : "checkmark")
+                        .font(.body.weight(.black))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Color.white.opacity(0.25)))
+                }
+                .buttonStyle(.plain)
+                .disabled(app.workout.isLogging)
+                .accessibilityLabel("Potrdi serijo")
             }
         }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 12).fill(WatchTheme.accent.opacity(0.18)))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 14).fill(WatchTheme.accent))
     }
 
-    private var title: String {
-        guard let label else { return next.setLabel }
+    /// What ✓ would log: the reps and weight as they stand (changed in the editor or not).
+    private var detail: String {
+        guard next.canLog else { return next.setDetail }
+        let reps = app.workout.reps ?? next.reps
+        let weight = app.workout.weight ?? next.weight
+        guard weight > 0 else { return "\(reps) pon." }
+        return "\(reps) \u{00D7} \(WatchFormat.weight(weight)) \(next.grid.unit.rawValue)"
+    }
+
+    private var title: String { SetTitle.of(label: label, fallback: next.setLabel) }
+}
+
+enum SetTitle {
+    /// "Serija 2", "Ogrevanje", "Drop set", "Ohlajanje".
+    static func of(label: String?, fallback: String) -> String {
+        guard let label else { return fallback }
         switch label {
         case "WU", "W": return "Ogrevanje"
         case "D": return "Drop set"
@@ -118,47 +217,73 @@ struct CurrentSetCard: View {
     }
 }
 
-/// Weight and reps, each with − and + beside it (owner, 2026-12-03) and on the Digital Crown (tap a value to pick
-/// which one the crown turns), then ✓.
-struct SetEditor: View {
-    enum Field: Hashable { case weight, reps }
+/// The set's own screen (Motra's): the exercise, reps and weight each between − and + (and on the Digital Crown: tap
+/// a number to pick which one it turns), and a green Potrdi. Closes when the set is logged or another becomes next.
+struct SetEditorSheet: View {
+    enum Field: Hashable { case reps, weight }
 
     @Environment(WatchAppModel.self) private var app
-    let next: WatchNextSet
+    @Environment(\.dismiss) private var dismiss
+    /// The set it was opened for.
+    let setId: UUID
     /// Which value the crown changes.
-    @State private var field = Field.weight
+    @State private var field = Field.reps
     @FocusState private var crownFocused: Bool
     @State private var crown = 0.0
     @State private var lastDetent = 0
 
     var body: some View {
-        VStack(spacing: 4) {
-            stepperRow(.weight, text: WatchFormat.weight(app.workout.weight ?? next.weight),
-                       unit: next.grid.unit.rawValue)
-            stepperRow(.reps, text: "\(app.workout.reps ?? next.reps)", unit: "pon.")
-            Button {
-                app.workout.logSet()
-            } label: {
-                Label("Potrdi", systemImage: app.workout.isLogging ? "hourglass" : "checkmark")
-                    .font(.body.weight(.bold))
-                    .frame(maxWidth: .infinity, minHeight: 34)
-                    .background(Capsule().fill(WatchTheme.accent))
-                    .foregroundStyle(.white)
+        Group {
+            if let next = app.workout.next, next.setId == setId {
+                editor(next)
+            } else {
+                Color.clear
             }
-            .buttonStyle(.plain)
-            .disabled(app.workout.isLogging)
-            .accessibilityLabel("Potrdi serijo")
         }
-        .focusable()
-        .focused($crownFocused)
-        .digitalCrownRotation($crown, from: -10_000, through: 10_000, by: 1, sensitivity: .medium,
-                              isContinuous: true, isHapticFeedbackEnabled: true)
-        .onChange(of: crown) { _, value in turn(to: value) }
-        .onAppear { crownFocused = true }
+        .onChange(of: app.workout.next?.setId) { _, shown in
+            if shown != setId { dismiss() }
+        }
+        .onAppear {
+            if app.workout.next?.setId != setId { dismiss() }
+        }
+    }
+
+    private func editor(_ next: WatchNextSet) -> some View {
+        ScrollView {
+            VStack(spacing: 6) {
+                Text(next.exerciseName)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                stepperRow(.reps, text: "\(app.workout.reps ?? next.reps)", unit: "PON.")
+                stepperRow(.weight, text: WatchFormat.weight(app.workout.weight ?? next.weight),
+                           unit: next.grid.unit.rawValue.uppercased())
+                Button {
+                    app.workout.logSet()
+                    dismiss()
+                } label: {
+                    Text("Potrdi serijo")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(Capsule().fill(WatchTheme.confirm))
+                }
+                .buttonStyle(.plain)
+                .disabled(app.workout.isLogging)
+                .padding(.top, 2)
+            }
+            .focusable()
+            .focused($crownFocused)
+            .digitalCrownRotation($crown, from: -10_000, through: 10_000, by: 1, sensitivity: .medium,
+                                  isContinuous: true, isHapticFeedbackEnabled: true)
+            .onChange(of: crown) { _, value in turn(to: value) }
+            .onAppear { crownFocused = true }
+        }
     }
 
     private func stepperRow(_ field: Field, text: String, unit: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
             stepButton("minus", field: field, steps: -1)
             value(text, unit: unit, field: field)
             stepButton("plus", field: field, steps: 1)
@@ -174,8 +299,8 @@ struct SetEditor: View {
         } label: {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(Color.white.opacity(0.16)))
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Color.white.opacity(0.14)))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Self.stepLabel(field, steps: steps))
@@ -197,12 +322,13 @@ struct SetEditor: View {
                 Text(text).font(.system(.title3, design: .rounded).monospacedDigit().weight(.bold))
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
-                Text(unit).font(.caption2).foregroundStyle(.secondary)
+                Text(unit).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
             }
             .padding(.vertical, 2)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 8)
-                .stroke(self.field == field ? WatchTheme.accent : Color.clear, lineWidth: 2))
+            .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.12)))
+            .overlay(RoundedRectangle(cornerRadius: 9)
+                .stroke(self.field == field ? WatchTheme.accent : Color.clear, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(field == .weight ? "Teža \(text) \(unit)" : "\(text) ponovitev")

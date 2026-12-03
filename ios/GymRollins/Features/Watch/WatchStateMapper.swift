@@ -31,7 +31,13 @@ enum WatchStateMapper {
             exerciseName: shownEntry.map { DisplayName.of(shownExercise?.name ?? $0.exerciseId) },
             sets: shownEntry.map { rows($0, exercise: shownExercise, unit: profile.unit) },
             exerciseNumber: shownIndex.map { $0 + 1 }, exerciseCount: workout.entries.count,
-            liftedTotal: liftedTotal(workout, unit: profile.unit), unit: watchUnit(profile.unit))
+            liftedTotal: liftedTotal(workout, unit: profile.unit), unit: watchUnit(profile.unit),
+            exercises: workout.entries.map { entry in
+                WatchExerciseRow(id: entry.id,
+                                 name: DisplayName.of(exercise(entry.exerciseId)?.name ?? entry.exerciseId),
+                                 doneSets: entry.sets.filter(\.done).count, totalSets: entry.sets.count)
+            },
+            shownEntryId: shown)
     }
 
     /// The shown exercise's sets for the watch's list: "WU" / "1" / "D" / "CD", "8 × 100 kg", done.

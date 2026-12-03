@@ -151,5 +151,7 @@ enum WatchTheme {
     /// Fitnese's coral (the phone's `Theme.accent`).
     static let accent = Color(red: 1.0, green: 0.42, blue: 0.447)
     static let success = Color(red: 0.31, green: 0.82, blue: 0.65)
+    /// The green of "Potrdi serijo" (dark text on it).
+    static let confirm = Color(red: 0.40, green: 0.84, blue: 0.36)
     static let warmup = Color(red: 0.96, green: 0.72, blue: 0.35)
 }

@@ -131,8 +131,15 @@ public final class WatchWorkoutModel {
         send(.addSet(workoutId: workout.id, entryId: entryId))
     }
 
-    /// The entry the watch shows: the next set's, else (every set done) the last one the phone named.
-    public var shownEntryId: UUID? { next?.entryId ?? lastEntryId }
+    /// The entry the watch shows: the one the phone says it shows, else the next set's, else (every set done) the
+    /// last one the phone named.
+    public var shownEntryId: UUID? { workout?.shownEntryId ?? next?.entryId ?? lastEntryId }
+
+    /// Shows another exercise of the workout (a tap in the list).
+    public func show(entryId: UUID) {
+        guard let workout, entryId != shownEntryId else { return }
+        send(.showEntry(workoutId: workout.id, entryId: entryId))
+    }
 
     public func togglePause() {
         guard let workout else { return }

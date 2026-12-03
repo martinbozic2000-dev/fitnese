@@ -51,6 +51,23 @@ public struct WatchSetRow: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
+/// One exercise of the running workout, for the watch's list of them (owner, 2026-12-03: one clean list like
+/// Motra's instead of previous / next arrows): its name and how many of its sets are done.
+public struct WatchExerciseRow: Codable, Sendable, Equatable, Identifiable {
+    /// The workout entry's id.
+    public let id: UUID
+    public let name: String
+    public let doneSets: Int
+    public let totalSets: Int
+
+    public init(id: UUID, name: String, doneSets: Int, totalSets: Int) {
+        self.id = id
+        self.name = name
+        self.doneSets = doneSets
+        self.totalSets = totalSets
+    }
+}
+
 /// A routine the watch can start ("Predloge").
 public struct WatchRoutine: Codable, Sendable, Equatable, Identifiable {
     public let id: UUID
@@ -119,12 +136,17 @@ public struct WatchWorkout: Codable, Sendable, Equatable {
     /// Weight × reps of every done set so far, in `unit`.
     public let liftedTotal: Double?
     public let unit: WatchWeightUnit?
+    /// Every exercise of the workout in order, and the entry the phone shows (nil from an older phone).
+    public let exercises: [WatchExerciseRow]?
+    public let shownEntryId: UUID?
 
     public init(id: UUID, name: String, startedAt: Date, pausedSeconds: TimeInterval, pausedAt: Date?,
                 next: WatchNextSet?, status: String, rest: WatchRest?, hasPrevious: Bool, hasNext: Bool,
                 watchRecordsHealth: Bool, exerciseName: String? = nil, sets: [WatchSetRow]? = nil,
                 exerciseNumber: Int? = nil, exerciseCount: Int? = nil, liftedTotal: Double? = nil,
-                unit: WatchWeightUnit? = nil) {
+                unit: WatchWeightUnit? = nil, exercises: [WatchExerciseRow]? = nil, shownEntryId: UUID? = nil) {
+        self.exercises = exercises
+        self.shownEntryId = shownEntryId
         self.exerciseName = exerciseName
         self.sets = sets
         self.exerciseNumber = exerciseNumber
@@ -221,6 +243,8 @@ public enum WatchAction: Codable, Sendable, Equatable {
     case skipRest(workoutId: UUID, entryId: UUID?, restStartedAt: Date)
     /// Show the exercise before/after `fromEntryId` (only while that is the one the phone shows).
     case showExercise(workoutId: UUID, fromEntryId: UUID, direction: WatchDirection)
+    /// Show this exercise (a tap in the watch's list of exercises).
+    case showEntry(workoutId: UUID, entryId: UUID)
     /// Start today's planned workout (only when none is running).
     case startToday
     /// Start one of the owner's routines (only when none is running).
@@ -242,7 +266,7 @@ public enum WatchAction: Codable, Sendable, Equatable {
         switch self {
         case .logSet(let id, _, _, _, _, _), .extendRest(let id, _, _, _), .skipRest(let id, _, _),
              .showExercise(let id, _, _), .healthClaim(let id), .healthRecorded(let id, _, _),
-             .addSet(let id, _), .togglePause(let id), .finish(let id):
+             .addSet(let id, _), .togglePause(let id), .finish(let id), .showEntry(let id, _):
             id
         case .startToday, .startRoutine, .requestState:
             nil

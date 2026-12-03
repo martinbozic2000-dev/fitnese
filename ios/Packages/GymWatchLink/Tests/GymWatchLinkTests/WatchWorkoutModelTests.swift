@@ -122,6 +122,15 @@ final class FakeSender: WatchCommandSending {
         #expect(sender.actions == [.showExercise(workoutId: workoutId, fromEntryId: entryId, direction: .next)])
     }
 
+    @Test func tappingAnotherExerciseAsksThePhoneToShowIt() {
+        let model = makeModel()
+        model.receive(state())
+        let other = UUID()
+        model.show(entryId: other)
+        model.show(entryId: entryId) // already shown: nothing sent
+        #expect(sender.actions == [.showEntry(workoutId: workoutId, entryId: other)])
+    }
+
     @Test func startTodayNeedsAReachablePhone() {
         let model = makeModel()
         sender.isReachable = false
