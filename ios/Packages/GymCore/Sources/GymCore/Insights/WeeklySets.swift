@@ -55,7 +55,7 @@ public enum WeeklySets {
                              week: DateInterval) -> [MuscleGroup: Double] {
         var out: [MuscleGroup: Double] = [:]
         for workout in workouts where workout.startedAt >= week.start && workout.startedAt < week.end {
-            for (group, load) in MuscleLoads.of(workout, exercise: exercise) {
+            for (group, load) in MuscleLoads.of(workout, exercise: exercise) where load.sets > 0 {
                 out[group, default: 0] += load.sets
             }
         }

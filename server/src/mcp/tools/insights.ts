@@ -114,10 +114,13 @@ export async function getTrainingInsights(
     },
     method:
       'Hard sets = done, non-warm-up, non-cardio sets; an exercise counts 1 set for its target muscle and 0.5 ' +
-      'for each secondary muscle. Recovery: load = sets × effort (from logged RIR/RPE; a set without one is ' +
-      "judged against that day's best set via an Epley 1RM, so ramp-up sets count little); a session leaves " +
-      'fatigue 0.9 × (1 − e^(−load/4)) fading as (1 − t/T)² over T = (24 + 8 × load hours, max 96) × 0.75 for ' +
-      'arms, delts, traps, calves and abs or × 1.25 for quads, hamstrings, glutes and lower back; sessions ' +
+      'for each secondary muscle. Recovery: load = effective hard sets = set effort × how hard the movement ' +
+      "works the muscle (1 prime mover, 0.5 synergist, 0.25 helper, read from the exercise's movement pattern); " +
+      "effort comes from logged RIR/RPE, else from the set's reps against that day's best set (Epley 1RM), so " +
+      'ramp-up sets count in part. A session leaves fatigue 0.95 × (1 − e^(−1.4 × load/4)) fading as ' +
+      '(1 − t/T)^1.5 over T = 48 h × (0.4 + 0.6 × load/4) (20–96 h), × 0.75 for arms, delts, traps, calves and ' +
+      'abs or × 1.25 for quads, hamstrings, glutes and lower back, plus short-lived tiredness (0.6 of it, ' +
+      'halving every 3 h); sessions ' +
       'combine as 1 − Π(1 − fatigue). A streak week has ' +
       'at least goal_days_per_week distinct days with a workout, an outside workout from Apple Health of 10 minutes ' +
       "or more that isn't part of a GymRollins workout included; the current week never breaks it. " +

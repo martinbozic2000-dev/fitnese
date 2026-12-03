@@ -452,9 +452,9 @@
    ],
    "expected": {
     "recovery": {
-     "chest": 73,
-     "shoulders": 91,
-     "triceps": 91
+     "chest": 62,
+     "shoulders": 86,
+     "triceps": 86
     },
     "weekly_sets": {
      "chest": 6,
@@ -471,7 +471,7 @@
      "this_week_met": true
     },
     "fresh": [
-     "abs",
+     "upper_back",
      "lats",
      "biceps"
     ],
@@ -638,9 +638,9 @@
    ],
    "expected": {
     "recovery": {
-     "chest": 79,
-     "shoulders": 94,
-     "triceps": 94
+     "chest": 70,
+     "shoulders": 90,
+     "triceps": 90
     },
     "weekly_sets": {},
     "streak": {
@@ -650,9 +650,9 @@
      "this_week_met": false
     },
     "fresh": [
+     "upper_back",
      "lats",
-     "biceps",
-     "forearms"
+     "biceps"
     ],
     "limited": []
    }
@@ -835,15 +835,15 @@
    ],
    "expected": {
     "recovery": {
-     "chest": 80,
-     "shoulders": 94,
-     "lats": 81,
-     "biceps": 70,
-     "triceps": 94,
-     "forearms": 82,
-     "glutes": 89,
-     "quads": 98,
-     "hamstrings": 98
+     "chest": 65,
+     "shoulders": 88,
+     "upper_back": 85,
+     "lats": 69,
+     "biceps": 57,
+     "triceps": 88,
+     "forearms": 79,
+     "glutes": 99,
+     "quads": 85
     },
     "weekly_sets": {
      "chest": 4,
@@ -865,9 +865,8 @@
      "this_week_met": false
     },
     "fresh": [
-     "abs",
-     "calves",
-     "quads"
+     "adductors",
+     "glutes"
     ],
     "limited": []
    }

@@ -43,12 +43,30 @@ public enum HardSets {
     public static let workingSetShare = 0.9
     public static let workingSetMaxRIR = 2.0
 
+    /// How much of the reps a set could have had it did (`reps / (reps + RIR)`), as effort: fatigue follows the share
+    /// of the possible reps done, not only the reps left (Morán-Navarro et al. 2017: half the possible reps recover
+    /// far sooner than sets to failure, at any load). 85 %+ → 1, 75 % → 0.9, 65 % → 0.75, 55 % → 0.6, 45 % → 0.5,
+    /// 35 % → 0.35, 25 % → 0.2, less → 0.1.
+    public static func effort(share: Double) -> Double {
+        switch share {
+        case 0.85...: return 1
+        case 0.75...: return 0.9
+        case 0.65...: return 0.75
+        case 0.55...: return 0.6
+        case 0.45...: return 0.5
+        case 0.35...: return 0.35
+        case 0.25...: return 0.2
+        default: return 0.1
+        }
+    }
+
     /// Effort of each of an exercise's sets (same order as `sets`, which should be its hard sets). Most sets carry no
     /// RIR (often only the last one does), so a set without one is judged against the exercise's strength that
     /// session: an Epley 1RM from its logged sets (reps + RIR), and at least from every set's own reps (it can't be
     /// stronger than what was done), else from the best set at `assumedTopSetRIR`. Its RIR is then the reps that
-    /// weight allows minus the reps done (at most `workingSetMaxRIR` near the top weight), so ramp-up sets (60×11,
-    /// 80×9 before 100×8) count little. A drop set without RIR is taken to failure. Unweighted or timed sets keep
+    /// weight allows minus the reps done (at most `workingSetMaxRIR` near the top weight), and it counts by that or
+    /// by the share of the possible reps done, whichever is harder, so ramp-up sets (60×11, 80×9 before 100×8) count
+    /// in part. A drop set without RIR is taken to failure. Unweighted or timed sets keep
     /// `effort(_:)`.
     public static func efforts(_ sets: [WorkoutSet]) -> [Double] {
         let weighted = sets.filter { $0.weightKg > 0 && $0.reps > 0 }
@@ -66,13 +84,16 @@ public enum HardSets {
             guard let capacity, set.weightKg > 0, set.reps > 0 else { return 1 }
             var rir = max(0, OneRepMax.epleyReps(capacity, weight: set.weightKg) - Double(set.reps))
             if set.weightKg >= workingSetShare * heaviest { rir = min(rir, workingSetMaxRIR) }
-            return effort(rir: rir)
+            // An estimated set counts by the harder reading: its reps left, or its share of the possible reps
+            // (80×9 when 19 were possible is half a set's effort, not a tenth).
+            return max(effort(rir: rir), effort(share: Double(set.reps) / (Double(set.reps) + rir)))
         }
     }
 }
 
-/// Per-group work in one workout: `sets` = hard sets weighted by role (primary 1, secondary 0.5) for weekly
-/// counts; `load` = the same with each set's effort (`HardSets.efforts`) applied, for recovery.
+/// Per-group work in one workout: `sets` = hard sets weighted by role (primary 1, secondary 0.5;
+/// `MuscleTaxonomy`) for weekly counts; `load` = each set's effort (`HardSets.efforts`) weighted by how hard the
+/// movement works the group (`MuscleInvolvement`), for recovery.
 public enum MuscleLoads {
     public struct Load: Equatable, Sendable {
         public var sets: Double
@@ -88,15 +109,15 @@ public enum MuscleLoads {
         var out: [MuscleGroup: Load] = [:]
         for entry in workout.entries {
             guard let ex = exercise(entry.exerciseId) else { continue }
-            let contributions = MuscleTaxonomy.contributions(for: ex)
-            guard !contributions.isEmpty else { continue }
             let hard = entry.sets.filter(HardSets.isHard)
             guard !hard.isEmpty else { continue }
             let count = Double(hard.count)
+            for c in MuscleTaxonomy.contributions(for: ex) {
+                out[c.group, default: Load(sets: 0, load: 0)].sets += count * c.weight
+            }
             let effort = HardSets.efforts(hard).reduce(0, +)
-            for c in contributions {
-                let current = out[c.group] ?? Load(sets: 0, load: 0)
-                out[c.group] = Load(sets: current.sets + count * c.weight, load: current.load + effort * c.weight)
+            for c in MuscleInvolvement.of(ex) {
+                out[c.group, default: Load(sets: 0, load: 0)].load += effort * c.weight
             }
         }
         return out

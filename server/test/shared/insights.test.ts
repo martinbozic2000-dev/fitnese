@@ -6,6 +6,7 @@ import {
   assertTimeZone,
   contributions,
   effort,
+  effortOfShare,
   efforts,
   freshest,
   type InsightExercise,
@@ -14,6 +15,8 @@ import {
   MUSCLE_GROUPS,
   recovery,
   recoveryHours,
+  remaining,
+  sessionFatigue,
   streak,
   weekKey,
   weeklySets,
@@ -109,15 +112,19 @@ test('effort bands and recovery hours match GymCore', () => {
     0.1,
   ])
   assertEquals(effort(set(undefined, 8)), 0.9)
-  assertEquals([0.5, 4, 20].map((l) => recoveryHours(l, 'chest')), [28, 56, 96])
-  assertEquals(recoveryHours(4, 'biceps'), 42)
-  assertEquals(recoveryHours(4, 'quads'), 70)
+  assertEquals([0, 4, 20].map((l) => recoveryHours(l, 'chest')), [20, 48, 96])
+  assertEquals(recoveryHours(4, 'biceps'), 36)
+  assertEquals(recoveryHours(4, 'quads'), 60)
+  assertEquals([1, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.1].map(effortOfShare), [1, 0.9, 0.75, 0.6, 0.5, 0.35, 0.2, 0.1])
+  // A full session: 16 % right after, 52 % after 12 h, 75 % after a day, recovered after two.
+  const pct = (h: number) => Math.round(100 * (1 - remaining(sessionFatigue(4), h, 48)))
+  assertEquals([0, 12, 24, 36, 48].map(pct), [16, 52, 75, 91, 100])
 })
 
 test('sets without RIR are judged against the exercise that day (HardSets.efforts)', () => {
   const s = (w_kg: number, r: number, rir?: number, style?: 'drop') => ({ w_kg, r, done: true, warmup: false, rir, style })
-  assertEquals(efforts([s(60, 11), s(80, 9), s(100, 8, 1)]), [0.1, 0.2, 1])
-  assertEquals(efforts([s(55, 10), s(60, 10), s(65, 10)]), [0.2, 0.9, 1])
+  assertEquals(efforts([s(60, 11), s(80, 9), s(100, 8, 1)]), [0.2, 0.5, 1])
+  assertEquals(efforts([s(55, 10), s(60, 10), s(65, 10)]), [0.5, 0.9, 1])
   assertEquals(efforts([s(45, 10), s(45, 8)]), [1, 0.9])
   assertEquals(efforts([s(100, 8, 1), s(60, 10, undefined, 'drop')]), [1, 1])
   assertEquals(efforts([s(0, 12)]), [1])

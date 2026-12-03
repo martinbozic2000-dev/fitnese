@@ -35,15 +35,28 @@ struct HardSetsTests {
         #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 2.5)) == 0.9) // rounds down to the harder band
     }
 
+    @Test func effortFromTheShareOfThePossibleRepsDone() {
+        #expect(HardSets.effort(share: 1) == 1)
+        #expect(HardSets.effort(share: 0.9) == 1)
+        #expect(HardSets.effort(share: 0.8) == 0.9)
+        #expect(HardSets.effort(share: 0.7) == 0.75)
+        #expect(HardSets.effort(share: 0.6) == 0.6)
+        #expect(HardSets.effort(share: 0.5) == 0.5)
+        #expect(HardSets.effort(share: 0.4) == 0.35)
+        #expect(HardSets.effort(share: 0.3) == 0.2)
+        #expect(HardSets.effort(share: 0.1) == 0.1)
+    }
+
     @Test func setsWithoutRirAreJudgedAgainstTheExercisesStrengthThatDay() {
-        // Ramp to a logged top set: 100×8 at RIR 1 → 1RM 130 → 80 kg allows ~19 reps (RIR 9.75), 60 kg ~35.
+        // Ramp to a logged top set: 100×8 at RIR 1 → 1RM 130 → 80 kg allows ~19 reps (9 of them: about half),
+        // 60 kg ~35 (11 of them: under a third).
         let ramp = [WorkoutSet(weightKg: 60, reps: 11, done: true), WorkoutSet(weightKg: 80, reps: 9, done: true),
                     WorkoutSet(weightKg: 100, reps: 8, done: true, rir: 1)]
-        #expect(HardSets.efforts(ramp) == [0.1, 0.2, 1])
-        // Nothing logged: the best set is taken at RIR 1; 55×10 before 65×10 is easy, 60×10 a working set.
+        #expect(HardSets.efforts(ramp) == [0.2, 0.5, 1])
+        // Nothing logged: the best set is taken at RIR 1; 60×10 is within 90 % of the top weight: a working set.
         let rows = [WorkoutSet(weightKg: 55, reps: 10, done: true), WorkoutSet(weightKg: 60, reps: 10, done: true),
                     WorkoutSet(weightKg: 65, reps: 10, done: true)]
-        #expect(HardSets.efforts(rows) == [0.2, 0.9, 1])
+        #expect(HardSets.efforts(rows) == [0.5, 0.9, 1])
         // Same weight, fewer reps as the sets go on: all hard.
         let straight = [WorkoutSet(weightKg: 45, reps: 10, done: true), WorkoutSet(weightKg: 45, reps: 8, done: true)]
         #expect(HardSets.efforts(straight) == [1, 0.9])

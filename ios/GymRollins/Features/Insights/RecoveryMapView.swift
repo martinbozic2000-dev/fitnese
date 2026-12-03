@@ -32,8 +32,9 @@ struct RecoveryMapView: View {
                 }
                 SectionLabel(text: "All muscles")
                 groupList
-                Text("Recovery estimates how much fatigue your recent hard sets left (warm-ups excluded): about "
-                     + "48 h for a normal session, up to 4 days after high volume.")
+                Text("Obnova oceni, koliko utrujenosti so pustile zadnje serije (brez ogrevalnih): težje serije "
+                     + "štejejo več, lažje pred najtežjo le delno, mišice, ki pri vaji samo pomagajo, pa pol ali "
+                     + "četrtino. Po polnem treningu mišice okoli 48 ur, roke in rame manj, noge več.")
                     .font(.caption).foregroundStyle(Theme.textTertiary)
             }
             .padding(.horizontal, Theme.gutter)

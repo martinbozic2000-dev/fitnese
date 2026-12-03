@@ -38,20 +38,32 @@ public struct MuscleRecovery: Equatable, Sendable, Identifiable {
 
 /// Recovery per muscle group from recent workouts. Pure and deterministic (`now` is injected).
 ///
-/// Per workout (at `endedAt ?? startedAt`) and group, `load` = Σ set effort × role weight (primary 1, secondary
-/// 0.5; effort from each set's RIR, estimated from its weight when not logged: see `HardSets.efforts`). A session
-/// leaves fatigue `0.9 × (1 − e^(−load / 4))` (more sets add less and less; one session never empties a muscle) that
-/// fades as `(1 − t / T)²` (fast at first, slow at the end) over `T = clamp(24 + 8 × load, 24, 96) h × rate`, where
-/// small, quick-recovering groups (arms, delts, traps, calves, abs) take 0.75 of the time and the big leg and
-/// lower-back groups 1.25. Sessions combine as `1 − Π(1 − fatigue)`. Recovery % = round(100 × (1 − fatigue)).
+/// Per workout (at `endedAt ?? startedAt`) and group, `load` = Σ set effort × how hard the movement works the group
+/// (`HardSets.efforts`, `MuscleInvolvement`): effective hard sets. With `x = load / 4` (four hard sets are a full
+/// session for a muscle) a session leaves
+/// - lasting fatigue `0.95 × (1 − e^(−1.4x))` (0.72 after a full session; more sets add less and less) that fades as
+///   `(1 − t / T)^1.5` over `T = clamp(48 × (0.4 + 0.6x), 20, 96) h × rate`: 48 h for a full session, 0.75 of that
+///   for the small, quick groups (arms, delts, traps, calves, abs), 1.25 for the big leg groups and the lower back;
+/// - and on top the session's own tiredness, 0.6 of that fatigue, halving every 3 hours, so a muscle reads low right
+///   after its workout and most of the way back the next day.
+/// Fatigues combine as `1 − Π(1 − fatigue)`. Recovery % = round(100 × (1 − fatigue)).
+/// Anchors: sets to failure slow recovery up to 24–48 h while half the possible reps recover within 6–24 h
+/// (Morán-Navarro et al. 2017); high volume costs more and longer than high intensity, up to 72 h in trained men
+/// (Bartolomei et al. 2017).
 /// Keep in sync with `server/src/shared/insights.ts` (shared fixture `fixtures/insights.json`).
 public enum RecoveryModel {
-    /// Fatigue a session leaves at most, and the load that leaves ~63 % of that.
-    public static let maxSessionFatigue = 0.9
-    public static let loadScale = 4.0
-    public static let minHours = 24.0
-    public static let hoursPerLoad = 8.0
+    /// Effective hard sets that make a full session for a muscle.
+    public static let fullSessionLoad = 4.0
+    public static let maxSessionFatigue = 0.95
+    public static let fatigueRate = 1.4
+    /// Hours a full session takes to recover from, for a chest/back group.
+    public static let fullSessionHours = 48.0
+    public static let minHours = 20.0
     public static let maxHours = 96.0
+    public static let fadePower = 1.5
+    /// The session's own tiredness: this share of its lasting fatigue, halving every `acuteHalfLifeHours`.
+    public static let acuteShare = 0.6
+    public static let acuteHalfLifeHours = 3.0
     /// Workouts older than this can't leave fatigue (the longest recovery window).
     public static let lookback: TimeInterval = maxHours * 1.25 * 3_600
 
@@ -65,19 +77,23 @@ public enum RecoveryModel {
     }
 
     public static func recoveryHours(load: Double, group: MuscleGroup) -> Double {
-        min(max(minHours + hoursPerLoad * load, minHours), maxHours) * rate(group)
+        let x = max(0, load) / fullSessionLoad
+        return min(max(fullSessionHours * (0.4 + 0.6 * x), minHours), maxHours) * rate(group)
     }
 
-    /// Fatigue right after a session with `load` on a group, 0…`maxSessionFatigue`.
+    /// Lasting fatigue right after a session with `load` on a group, 0…`maxSessionFatigue`.
     public static func sessionFatigue(load: Double) -> Double {
-        maxSessionFatigue * (1 - exp(-max(0, load) / loadScale))
+        maxSessionFatigue * (1 - exp(-fatigueRate * max(0, load) / fullSessionLoad))
     }
 
-    /// What's left of `initial` fatigue `elapsedHours` into a recovery of `hours`.
+    /// What's left `elapsedHours` after a session that left `initial` lasting fatigue to fade over `hours`: the
+    /// lasting part and the session's own tiredness, combined.
     public static func remaining(_ initial: Double, elapsedHours: Double, hours: Double) -> Double {
-        guard elapsedHours < hours else { return 0 }
-        let left = 1 - max(0, elapsedHours) / hours
-        return initial * left * left
+        let t = max(0, elapsedHours)
+        guard t < hours else { return 0 }
+        let lasting = initial * pow(1 - t / hours, fadePower)
+        let acute = acuteShare * initial * pow(0.5, t / acuteHalfLifeHours)
+        return 1 - (1 - lasting) * (1 - acute)
     }
 
     /// Every `MuscleGroup` in declaration order. `workouts` should be finished workouts; ones after `now` are ignored.
@@ -89,7 +105,7 @@ public enum RecoveryModel {
             let at = workout.endedAt ?? workout.startedAt
             guard at <= now else { continue }
             let elapsedHours = now.timeIntervalSince(at) / 3_600
-            for (group, load) in MuscleLoads.of(workout, exercise: exercise) {
+            for (group, load) in MuscleLoads.of(workout, exercise: exercise) where load.load > 0 {
                 lastTrained[group] = max(lastTrained[group] ?? .distantPast, at)
                 let hours = recoveryHours(load: load.load, group: group)
                 let left = remaining(sessionFatigue(load: load.load), elapsedHours: elapsedHours, hours: hours)

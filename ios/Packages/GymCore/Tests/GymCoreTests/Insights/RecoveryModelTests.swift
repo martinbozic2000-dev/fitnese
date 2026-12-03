@@ -17,56 +17,73 @@ struct RecoveryModelTests {
         #expect(all.allSatisfy { $0.percent == 100 && $0.status == .fresh && $0.lastTrained == nil && $0.recoveredAt == nil })
     }
 
+    /// Recovery % `hours` after one session with `load` on `group`.
+    private func expected(load: Double, group: MuscleGroup, after hours: Double) -> Int {
+        let left = RecoveryModel.remaining(RecoveryModel.sessionFatigue(load: load), elapsedHours: hours,
+                                           hours: RecoveryModel.recoveryHours(load: load, group: group))
+        return Int((100 * (1 - left)).rounded())
+    }
+
     @Test func recoveryHoursScaleWithLoadAndGroupSize() {
-        #expect(RecoveryModel.recoveryHours(load: 0.5, group: .chest) == 28)
-        #expect(RecoveryModel.recoveryHours(load: 4, group: .chest) == 56)
+        #expect(RecoveryModel.recoveryHours(load: 4, group: .chest) == 48) // a full session
+        #expect(abs(RecoveryModel.recoveryHours(load: 2, group: .chest) - 33.6) < 1e-9)
+        #expect(RecoveryModel.recoveryHours(load: 0, group: .chest) == 20)
         #expect(RecoveryModel.recoveryHours(load: 20, group: .chest) == 96)
-        #expect(RecoveryModel.recoveryHours(load: 4, group: .biceps) == 42) // small groups: 0.75
-        #expect(RecoveryModel.recoveryHours(load: 4, group: .quads) == 70) // big leg groups: 1.25
+        #expect(RecoveryModel.recoveryHours(load: 4, group: .biceps) == 36) // small groups: 0.75
+        #expect(RecoveryModel.recoveryHours(load: 4, group: .quads) == 60) // big leg groups: 1.25
         #expect(RecoveryModel.recoveryHours(load: 20, group: .hamstrings) == 120)
     }
 
     @Test func moreSetsAddLessAndOneSessionNeverEmptiesAMuscle() {
-        let three = RecoveryModel.sessionFatigue(load: 3), six = RecoveryModel.sessionFatigue(load: 6)
-        #expect(abs(three - 0.9 * (1 - exp(-0.75))) < 1e-12)
-        #expect(six > three && six - three < three)
-        #expect(RecoveryModel.sessionFatigue(load: 100) < 0.9)
+        let two = RecoveryModel.sessionFatigue(load: 2), four = RecoveryModel.sessionFatigue(load: 4)
+        #expect(abs(four - 0.95 * (1 - exp(-1.4))) < 1e-12) // 0.716 after a full session
+        #expect(four > two && four - two < two)
+        #expect(RecoveryModel.sessionFatigue(load: 100) <= 0.95)
         #expect(RecoveryModel.sessionFatigue(load: 0) == 0)
     }
 
-    @Test func fatigueFadesFastFirstThenSlowly() {
-        #expect(RecoveryModel.remaining(0.8, elapsedHours: 0, hours: 48) == 0.8)
-        #expect(RecoveryModel.remaining(0.8, elapsedHours: 24, hours: 48) == 0.2) // half the time: a quarter left
-        #expect(RecoveryModel.remaining(0.8, elapsedHours: 48, hours: 48) == 0)
-        #expect(RecoveryModel.remaining(0.8, elapsedHours: 60, hours: 48) == 0)
+    @Test func aMuscleReadsLowRightAfterAndMostOfTheWayBackTheNextDay() {
+        let f = RecoveryModel.sessionFatigue(load: 4)
+        // Right after: the lasting fatigue and the session's own tiredness (0.6 of it) together.
+        #expect(abs(RecoveryModel.remaining(f, elapsedHours: 0, hours: 48) - (1 - (1 - f) * (1 - 0.6 * f))) < 1e-12)
+        #expect(expected(load: 4, group: .chest, after: 0) == 16)
+        #expect(expected(load: 4, group: .chest, after: 12) == 52)
+        #expect(expected(load: 4, group: .chest, after: 24) == 75)
+        #expect(expected(load: 4, group: .chest, after: 36) == 91)
+        #expect(expected(load: 4, group: .chest, after: 48) == 100)
+        // The session's own tiredness halves every 3 hours.
+        let at3 = RecoveryModel.remaining(f, elapsedHours: 3, hours: 48)
+        #expect(abs(at3 - (1 - (1 - f * pow(1 - 3.0 / 48, 1.5)) * (1 - 0.3 * f))) < 1e-12)
+        #expect(RecoveryModel.remaining(f, elapsedHours: 60, hours: 48) == 0)
     }
 
     @Test func singleSession() {
-        // 3 hard sets of bench ended 24 h ago: chest load 3 → 0.475 fatigue, 48 h → a quarter left.
+        // 3 hard sets of bench ended 24 h ago: chest load 3 over 40.8 h; triceps and shoulders half of it.
         let w = F.workout("2026-09-25T08:00:00Z", [("0025", F.sets(3))])
         let r = recovery([w])
         let chest = r[.chest]!
-        #expect(chest.percent == 88) // 1 − 0.9 × (1 − e^−0.75) × 0.25 = 0.8813
+        #expect(chest.percent == expected(load: 3, group: .chest, after: 24))
+        #expect(chest.percent == 84)
         #expect(chest.status == .recovering)
         #expect(chest.lastTrained == F.date("2026-09-25T09:00:00Z"))
-        #expect(chest.recoveredAt == F.date("2026-09-25T09:00:00Z").addingTimeInterval(48 * 3_600))
-        // Triceps as a secondary: load 1.5 over 27 h (small group) → all but recovered a day later.
-        #expect(r[.triceps]!.percent == 100)
-        #expect(r[.triceps]!.recoveredAt == nil)
+        #expect(chest.recoveredAt == F.date("2026-09-25T09:00:00Z").addingTimeInterval(40.8 * 3_600))
+        #expect(r[.triceps]!.percent == expected(load: 1.5, group: .triceps, after: 24))
+        #expect(r[.triceps]!.percent >= 99)
         #expect(r[.triceps]!.lastTrained == F.date("2026-09-25T09:00:00Z"))
         #expect(r[.biceps]!.percent == 100)
     }
 
-    @Test func rightAfterAHeavySessionTheMuscleIsTiredNotEmpty() {
+    @Test func rightAfterAHeavySessionTheMuscleIsNearlySpent() {
         let w = F.workout("2026-09-26T07:00:00Z", [("0025", F.sets(12))]) // ended 1 h ago
         let chest = recovery([w])[.chest]!
-        #expect(chest.percent == 16) // 1 − 0.9 × (1 − e^−3) × (95/96)²
+        #expect(chest.percent == expected(load: 12, group: .chest, after: 1))
+        #expect(chest.percent < 10)
         #expect(chest.status == .fatigued)
         #expect(chest.recoveredAt == F.date("2026-09-26T08:00:00Z").addingTimeInterval(96 * 3_600))
     }
 
     @Test func fullyRecoveredAfterTheWindow() {
-        let w = F.workout("2026-09-22T08:00:00Z", [("0025", F.sets(4))]) // 4 sets → 56 h, ended 96 h ago
+        let w = F.workout("2026-09-22T08:00:00Z", [("0025", F.sets(4))]) // 4 sets → 48 h, ended 96 h ago
         let chest = recovery([w])[.chest]!
         #expect(chest.percent == 100)
         #expect(chest.recoveredAt == nil)
@@ -77,17 +94,19 @@ struct RecoveryModelTests {
         let a = F.workout("2026-09-25T08:00:00Z", [("0025", F.sets(3))])
         let b = F.workout("2026-09-26T07:00:00Z", [("0662", F.sets(3, kg: 0, reps: 20))]) // push-ups, 1 h ago
         let chest = recovery([a, b])[.chest]!
-        // a: 0.4749 × 0.25 = 0.1187; b: 0.4749 × (47/48)² = 0.4553 → 1 − 0.8813 × 0.5447 = 0.5200 fatigued.
-        #expect(chest.percent == 48)
+        let left = (1 - Double(expected(load: 3, group: .chest, after: 24)) / 100)
+        let fresh = (1 - Double(expected(load: 3, group: .chest, after: 1)) / 100)
+        #expect(abs(chest.percent - Int((100 * (1 - left) * (1 - fresh)).rounded())) <= 1)
+        #expect(chest.percent < expected(load: 3, group: .chest, after: 1))
         #expect(chest.lastTrained == F.date("2026-09-26T08:00:00Z"))
         let many = (0..<4).map { _ in F.workout("2026-09-26T07:00:00Z", [("0025", F.sets(6))]) }
         let tired = recovery(many)[.chest]!.percent
-        #expect(tired >= 0 && tired < 5)
+        #expect(tired >= 0 && tired < 3)
     }
 
     @Test func bodyweightSetsLoadLikeAnyOther() {
         let w = F.workout("2026-09-25T08:00:00Z", [("0662", F.sets(3, kg: 0, reps: 20))])
-        #expect(recovery([w])[.chest]!.percent == 88)
+        #expect(recovery([w])[.chest]!.percent == 84)
     }
 
     @Test func cardioWarmupsAndFutureWorkoutsDontFatigue() {
@@ -104,23 +123,36 @@ struct RecoveryModelTests {
         #expect(recovery([easy])[.chest]!.percent > recovery([hard])[.chest]!.percent)
     }
 
-    @Test func rampUpSetsBeforeTheTopSetFatigueLittle() {
-        // The owner's style: 60×11, 80×9, then 100×8 at RIR 1 — one hard set, not three.
-        let ramp = F.workout("2026-09-26T07:00:00Z", [("0025", [
+    @Test func rampUpSetsBeforeTheTopSetCountInPart() {
+        // The owner's style: 60×11, 80×9, then 100×8 at RIR 1: 1.7 hard sets, not 3 and not 1.
+        let ramp = F.workout("2026-09-26T01:00:00Z", [("0025", [
             WorkoutSet(weightKg: 60, reps: 11, done: true), WorkoutSet(weightKg: 80, reps: 9, done: true),
             WorkoutSet(weightKg: 100, reps: 8, done: true, rir: 1),
         ])])
-        let three = F.workout("2026-09-26T07:00:00Z", [("0025", F.sets(3, kg: 100, reps: 8, rir: 1))])
-        let one = F.workout("2026-09-26T07:00:00Z", [("0025", F.sets(1, kg: 100, reps: 8, rir: 1))])
+        let three = F.workout("2026-09-26T01:00:00Z", [("0025", F.sets(3, kg: 100, reps: 8, rir: 1))])
+        let one = F.workout("2026-09-26T01:00:00Z", [("0025", F.sets(1, kg: 100, reps: 8, rir: 1))])
         let rampChest = recovery([ramp])[.chest]!.percent
+        #expect(rampChest == expected(load: 1.7, group: .chest, after: 7))
         #expect(rampChest > recovery([three])[.chest]!.percent)
-        #expect(rampChest - recovery([one])[.chest]!.percent <= 6)
+        #expect(rampChest < recovery([one])[.chest]!.percent)
+    }
+
+    @Test func musclesThatOnlyHelpedRecoverSoonerThanTheOnesTrained() {
+        // Bench and pull-downs 12 h ago: chest and lats are mid-recovery, the arms that helped well ahead.
+        let w = F.workout("2026-09-25T20:00:00Z", [("0025", F.sets(4)), ("0198", F.sets(4))])
+        let r = recovery([w])
+        #expect(r[.chest]!.percent == expected(load: 4, group: .chest, after: 12))
+        #expect(r[.lats]!.percent == expected(load: 4, group: .lats, after: 12))
+        #expect(r[.triceps]!.percent == expected(load: 2, group: .triceps, after: 12))
+        #expect(r[.biceps]!.percent == expected(load: 2, group: .biceps, after: 12))
+        #expect(r[.biceps]!.percent - r[.lats]!.percent >= 20)
+        #expect(r[.triceps]!.percent - r[.chest]!.percent >= 20)
     }
 
     @Test func missingEndUsesStart() {
         let w = Workout(startedAt: F.date("2026-09-25T09:00:00Z"), name: "W",
                         entries: [WorkoutEntry(exerciseId: "0025", sets: F.sets(3))])
-        #expect(recovery([w])[.chest]!.percent == 88)
+        #expect(recovery([w])[.chest]!.percent == 84)
     }
 
     @Test func statusBands() {
@@ -140,11 +172,10 @@ struct RecoveryModelTests {
         ]
         let all = RecoveryModel.compute(workouts: workouts, exercise: F.lookup, now: now)
         let fresh = RecoveryModel.freshest(all, limited: [], now: now)
-        #expect(fresh == [.lats, .biceps, .forearms]) // chest is still recovering
-        #expect(RecoveryModel.freshest(all, limited: [], now: now, count: 2) == [.lats, .biceps])
-        // Shoulders, only a secondary of yesterday's bench, are fresh again by the morning.
-        #expect(RecoveryModel.freshest(all, limited: [.biceps], now: now) == [.lats, .forearms, .shoulders])
-        #expect(all.first { $0.group == .chest }!.status == .recovering)
+        #expect(fresh == [.upperBack, .lats, .biceps]) // the pull-down's muscles; chest is still recovering
+        #expect(RecoveryModel.freshest(all, limited: [], now: now, count: 2) == [.upperBack, .lats])
+        #expect(RecoveryModel.freshest(all, limited: [.biceps], now: now) == [.upperBack, .lats, .forearms])
+        #expect(all.first { $0.group == .chest }!.status != .fresh)
         #expect(RecoveryModel.freshest(RecoveryModel.compute(workouts: [], exercise: F.lookup, now: now),
                                        limited: [], now: now).isEmpty)
     }
