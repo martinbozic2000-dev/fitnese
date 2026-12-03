@@ -71,7 +71,13 @@ public final class WatchConnectivityLink: NSObject, WatchCommandSending {
               let payload = try? WatchEnvelope.encode(command) else { return false }
         if session.isReachable {
             // Not delivered: queue it instead, unless it only made sense right now.
-            let retry: (@MainActor @Sendable () -> Void)? = reachableOnly ? nil : { [weak self] in self?.queue(command) }
+            var retry: (@MainActor @Sendable () -> Void)?
+            if !reachableOnly {
+                retry = { [weak self] in
+                    guard let self else { return }
+                    self.queue(command)
+                }
+            }
             session.sendMessage(payload, replyHandler: nil, errorHandler: Self.failureHandler("Command", retry: retry))
             return true
         }
