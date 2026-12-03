@@ -34,3 +34,6 @@ docs/media/*.jsonl
 # Simulator screenshots stay local (not published)
 docs/screenshots/
 server/wrangler.fitnese.json
+
+# Linux test copy of GymCore (scripts/linux-gymcore-test.sh)
+ios/Packages/GymCoreLinux/
