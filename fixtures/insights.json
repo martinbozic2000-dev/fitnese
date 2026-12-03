@@ -452,9 +452,9 @@
    ],
    "expected": {
     "recovery": {
-     "chest": 64,
-     "triceps": 84,
-     "shoulders": 84
+     "chest": 73,
+     "shoulders": 91,
+     "triceps": 91
     },
     "weekly_sets": {
      "chest": 6,
@@ -638,9 +638,9 @@
    ],
    "expected": {
     "recovery": {
-     "chest": 74,
-     "triceps": 88,
-     "shoulders": 88
+     "chest": 79,
+     "shoulders": 94,
+     "triceps": 94
     },
     "weekly_sets": {},
     "streak": {
@@ -653,6 +653,221 @@
      "lats",
      "biceps",
      "forearms"
+    ],
+    "limited": []
+   }
+  },
+  {
+   "name": "ramp-up sets, a drop set, quick arms and slow legs (recovery v2)",
+   "now": "2026-09-30T08:00:00Z",
+   "time_zone": "UTC",
+   "goal": 3,
+   "limits": "",
+   "workouts": [
+    {
+     "id": "00000000-0000-0000-0000-000000000021",
+     "started_at": "2026-09-29T19:00:00Z",
+     "ended_at": "2026-09-29T20:10:00Z",
+     "paused_sec": 0,
+     "routine_id": null,
+     "name": "W",
+     "workout_entries": [
+      {
+       "exercise_id": "0025",
+       "position": 0,
+       "workout_sets": [
+        {
+         "position": 0,
+         "w_kg": 40,
+         "r": 10,
+         "done": true,
+         "warmup": true,
+         "multiplier": 1
+        },
+        {
+         "position": 1,
+         "w_kg": 60,
+         "r": 11,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 2,
+         "w_kg": 80,
+         "r": 9,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 3,
+         "w_kg": 100,
+         "r": 8,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1,
+         "rir": 1
+        },
+        {
+         "position": 4,
+         "w_kg": 70,
+         "r": 12,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1,
+         "style": "drop"
+        }
+       ]
+      },
+      {
+       "exercise_id": "0198",
+       "position": 1,
+       "workout_sets": [
+        {
+         "position": 0,
+         "w_kg": 55,
+         "r": 10,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 1,
+         "w_kg": 60,
+         "r": 10,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 2,
+         "w_kg": 65,
+         "r": 10,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        }
+       ]
+      },
+      {
+       "exercise_id": "0313",
+       "position": 2,
+       "workout_sets": [
+        {
+         "position": 0,
+         "w_kg": 20,
+         "r": 10,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 1,
+         "w_kg": 20,
+         "r": 9,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 2,
+         "w_kg": 20,
+         "r": 8,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1,
+         "rir": 0
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "00000000-0000-0000-0000-000000000022",
+     "started_at": "2026-09-28T16:00:00Z",
+     "ended_at": "2026-09-28T17:00:00Z",
+     "paused_sec": 0,
+     "routine_id": null,
+     "name": "W",
+     "workout_entries": [
+      {
+       "exercise_id": "0043",
+       "position": 0,
+       "workout_sets": [
+        {
+         "position": 0,
+         "w_kg": 100,
+         "r": 8,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 1,
+         "w_kg": 100,
+         "r": 8,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 2,
+         "w_kg": 100,
+         "r": 7,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1
+        },
+        {
+         "position": 3,
+         "w_kg": 100,
+         "r": 6,
+         "done": true,
+         "warmup": false,
+         "multiplier": 1,
+         "rir": 0
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "recovery": {
+     "chest": 80,
+     "shoulders": 94,
+     "lats": 81,
+     "biceps": 70,
+     "triceps": 94,
+     "forearms": 82,
+     "glutes": 89,
+     "quads": 98,
+     "hamstrings": 98
+    },
+    "weekly_sets": {
+     "chest": 4,
+     "triceps": 2,
+     "shoulders": 2,
+     "lats": 3,
+     "biceps": 4.5,
+     "forearms": 3,
+     "glutes": 4,
+     "quads": 2,
+     "hamstrings": 2,
+     "calves": 2,
+     "abs": 2
+    },
+    "streak": {
+     "current": 0,
+     "longest": 0,
+     "this_week_days": 2,
+     "this_week_met": false
+    },
+    "fresh": [
+     "abs",
+     "calves",
+     "quads"
     ],
     "limited": []
    }

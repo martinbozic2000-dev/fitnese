@@ -2,10 +2,10 @@ import GymCore
 import GymData
 import SwiftUI
 
-/// Log tab: a solid week-activity strip (minutes per day, outside workouts' in a lighter shade), the week's calories,
-/// and the history: GymRollins workouts lazily paged 50 at a time, with the outside workouts from Apple Health between
-/// them (plan 39). Tapping a card pushes `WorkoutDetailView` or `OutsideWorkoutDetailView`; the header's "R" pushes
-/// Settings. Pull to refresh syncs.
+/// Log tab (Dnevnik): a solid week-activity strip (minutes per day, outside workouts' in a lighter shade), the week's
+/// calories, and the history by month: GymRollins workouts lazily paged 50 at a time, and, with "Vse" picked, the
+/// outside workouts from Apple Health between them (plan 39). Tapping a card pushes `WorkoutDetailView` or
+/// `OutsideWorkoutDetailView`; the header's "R" pushes Settings. Pull to refresh syncs.
 struct LogView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var workouts: [Workout] = []
@@ -20,8 +20,10 @@ struct LogView: View {
     @State private var showWorkout = false
     @State private var showImport = false
     @State private var showCalorieInfo = false
+    /// "Vse": Apple Health's outside workouts (walks, runs…) in the history too; "Treningi" (default) only workouts.
+    @AppStorage("log.showOutside") private var showOutside = false
 
-    private static let dayLetters = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+    private static let dayLetters = ["Po", "To", "Sr", "Če", "Pe", "So", "Ne"]
     private static let dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
     private static func spokenDay(_ day: WeekActivity.Day) -> String {
@@ -51,13 +53,13 @@ struct LogView: View {
                     weekStrip
                     weekCalories
                     StreakCard()
-                    SectionLabel(text: "Past workouts")
+                    historyHeader
                     pastWorkouts
                 }
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 130)
             }
-            .fixedHeader { TabHeader(title: "Log", prefix: "log") { showSettings = true } }
+            .fixedHeader { TabHeader(title: "Dnevnik", prefix: "log") { showSettings = true } }
             .background(Theme.background)
             .refreshable { await env.sync.syncNow() }
             .navigationDestination(for: UUID.self) { WorkoutDetailView(workoutId: $0) }
@@ -128,7 +130,7 @@ struct LogView: View {
         let other = ActivityText.weekKcal(outside, containing: env.now())
         if total > 0 {
             HStack {
-                Text("\(CalorieText.kcal(total)) this week (estimated)")
+                Text("\(CalorieText.kcal(total)) ta teden (ocena)")
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("log.week.kcal")
                 Spacer()
@@ -146,28 +148,61 @@ struct LogView: View {
         }
     }
 
+    /// "Zgodovina" with the filter: only workouts, or everything Apple Health recorded too.
+    private var historyHeader: some View {
+        HStack {
+            SectionLabel(text: "Zgodovina")
+            Spacer()
+            Picker("Prikaži", selection: $showOutside) {
+                Text("Treningi").tag(false)
+                Text("Vse").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 180)
+            .accessibilityIdentifier("log.filter")
+        }
+    }
+
     @ViewBuilder
     private var pastWorkouts: some View {
+        let shown = LogTimeline.filter(items, includeOutside: showOutside)
         if items.isEmpty {
             emptyState
         } else {
-            LazyVStack(spacing: 8) {
-                ForEach(items) { item in
-                    Group {
-                        switch item {
-                        case .workout(let workout):
-                            WorkoutCard(workout: workout, recordCount: recordCounts[workout.id] ?? 0,
-                                        unit: env.profile.unit, library: env.library)
-                        case .outside(let activity):
-                            OutsideWorkoutCard(activity: activity, unit: env.profile.unit)
+            LazyVStack(alignment: .leading, spacing: 8) {
+                ForEach(LogTimeline.months(shown, calendar: .current)) { month in
+                    monthHeader(month)
+                    ForEach(month.items) { item in
+                        Group {
+                            switch item {
+                            case .workout(let workout):
+                                WorkoutCard(workout: workout, recordCount: recordCounts[workout.id] ?? 0,
+                                            unit: env.profile.unit, library: env.library)
+                            case .outside(let activity):
+                                OutsideWorkoutCard(activity: activity, unit: env.profile.unit)
+                            }
                         }
-                    }
-                    .onAppear {
-                        if item.id == items.last?.id { loadMore() }
+                        .onAppear {
+                            if item.id == shown.last?.id { loadMore() }
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// "December 2026" and how many workouts it has.
+    private func monthHeader(_ month: LogMonth) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(month.start.formatted(.dateTime.month(.wide).year()).capitalized)
+                .font(.title3.weight(.bold)).foregroundStyle(Theme.textPrimary)
+            Spacer()
+            Text(WorkoutText.count(month.workoutCount, "trening", "treninga", "treningi", "treningov"))
+                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+        }
+        .padding(.top, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     /// First-run: no workouts logged or imported yet.

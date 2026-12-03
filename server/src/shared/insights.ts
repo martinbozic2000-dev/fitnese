@@ -60,6 +60,8 @@ export interface InsightExercise {
 }
 
 export interface InsightSet {
+  /** Weight in kg (per dumbbell for a pair); 0 for bodyweight. Optional so older callers keep working. */
+  w_kg?: number | null
   r: number
   sec?: number | null
   min?: number | null
@@ -67,6 +69,7 @@ export interface InsightSet {
   warmup: boolean
   rir?: number | null
   rpe?: number | null
+  style?: 'drop' | 'cooldown' | null
 }
 
 export interface InsightWorkout {
@@ -189,15 +192,64 @@ export function isHard(s: InsightSet): boolean {
   return s.r > 0 || (s.sec ?? 0) > 0 || (s.min ?? 0) > 0
 }
 
-export function effort(s: InsightSet): number {
-  const rir = s.rir ?? (s.rpe != null ? 10 - s.rpe : null)
-  if (rir == null) return 1
-  const band = Math.floor(rir)
+export const loggedRIR = (s: InsightSet): number | null => s.rir ?? (s.rpe != null ? 10 - s.rpe : null)
+
+/** HardSets.effort(rir:): RIR 0–1 → 1, 2 → 0.9, 3 → 0.75, 4 → 0.6, 5 → 0.5, 6–7 → 0.35, 8–9 → 0.2, 10+ → 0.1. */
+export function effortOfRIR(rir: number): number {
+  const band = Math.floor(Math.max(0, rir))
   if (band < 2) return 1
   if (band === 2) return 0.9
   if (band === 3) return 0.75
   if (band === 4) return 0.6
-  return 0.5
+  if (band === 5) return 0.5
+  if (band <= 7) return 0.35
+  if (band <= 9) return 0.2
+  return 0.1
+}
+
+/** HardSets.effort: from a logged RIR/RPE, else 1. */
+export function effort(s: InsightSet): number {
+  const rir = loggedRIR(s)
+  return rir == null ? 1 : effortOfRIR(rir)
+}
+
+export const ASSUMED_TOP_SET_RIR = 1
+export const WORKING_SET_SHARE = 0.9
+export const WORKING_SET_MAX_RIR = 2
+const epley = (kg: number, reps: number) => kg * (1 + reps / 30)
+const epleyReps = (oneRepMax: number, kg: number) => 30 * (oneRepMax / kg - 1)
+
+/**
+ * HardSets.efforts: each hard set's effort. A set without RIR is judged against the exercise's strength that
+ * session (Epley 1RM from logged sets' reps + RIR and every set's reps, else the best set at RIR 1): its RIR is the
+ * reps its weight allows minus the reps done, at most 2 within 90 % of the heaviest weight. A drop set without RIR
+ * is taken to failure; unweighted or timed sets count fully.
+ */
+export function efforts(sets: InsightSet[]): number[] {
+  const kg = (s: InsightSet) => s.w_kg ?? 0
+  const weighted = sets.filter((s) => kg(s) > 0 && s.r > 0)
+  const logged: number[] = []
+  for (const s of weighted) {
+    const rir = loggedRIR(s)
+    if (rir != null) logged.push(epley(kg(s), s.r + Math.max(0, rir)))
+  }
+  const done = weighted.map((s) => epley(kg(s), s.r))
+  let capacity: number | null = null
+  if (logged.length === 0) {
+    if (weighted.length > 0) capacity = Math.max(...weighted.map((s) => epley(kg(s), s.r + ASSUMED_TOP_SET_RIR)))
+  } else {
+    capacity = Math.max(Math.max(...logged), done.length > 0 ? Math.max(...done) : 0)
+  }
+  const heaviest = weighted.length > 0 ? Math.max(...weighted.map(kg)) : 0
+  return sets.map((s) => {
+    const rir = loggedRIR(s)
+    if (rir != null) return effortOfRIR(rir)
+    if (s.style === 'drop') return 1
+    if (capacity == null || kg(s) <= 0 || s.r <= 0) return 1
+    let est = Math.max(0, epleyReps(capacity, kg(s)) - s.r)
+    if (kg(s) >= WORKING_SET_SHARE * heaviest) est = Math.min(est, WORKING_SET_MAX_RIR)
+    return effortOfRIR(est)
+  })
 }
 
 interface Load {
@@ -216,7 +268,7 @@ function loads(
     const cs = contributions(ex)
     const hard = entry.workout_sets.filter(isHard)
     if (cs.length === 0 || hard.length === 0) continue
-    const eff = hard.reduce((a, s) => a + effort(s), 0)
+    const eff = efforts(hard).reduce((a, e) => a + e, 0)
     for (const c of cs) {
       const cur = out.get(c.group) ?? { sets: 0, load: 0 }
       out.set(c.group, { sets: cur.sets + hard.length * c.weight, load: cur.load + eff * c.weight })
@@ -228,7 +280,20 @@ function loads(
 // ---- Recovery (RecoveryModel.swift) -----------------------------------------------------------------------------
 
 export const RECOVERY_MAX_HOURS = 96
-export const recoveryHours = (load: number) => Math.min(Math.max(24 + 6 * load, 24), RECOVERY_MAX_HOURS)
+const FAST: ReadonlySet<MuscleGroup> = new Set(['biceps', 'triceps', 'forearms', 'shoulders', 'traps', 'calves', 'abs'])
+const SLOW: ReadonlySet<MuscleGroup> = new Set(['quads', 'hamstrings', 'glutes', 'lower_back'])
+/** RecoveryModel.rate: small, quick groups 0.75 of the time, big leg and lower-back groups 1.25. */
+export const recoveryRate = (g: MuscleGroup) => (FAST.has(g) ? 0.75 : SLOW.has(g) ? 1.25 : 1)
+export const recoveryHours = (load: number, group: MuscleGroup) =>
+  Math.min(Math.max(24 + 8 * load, 24), RECOVERY_MAX_HOURS) * recoveryRate(group)
+/** RecoveryModel.sessionFatigue: 0.9 × (1 − e^(−load / 4)). */
+export const sessionFatigue = (load: number) => 0.9 * (1 - Math.exp(-Math.max(0, load) / 4))
+/** RecoveryModel.remaining: (1 − t / T)² of it. */
+export function remaining(initial: number, elapsedHours: number, hours: number): number {
+  if (elapsedHours >= hours) return 0
+  const left = 1 - Math.max(0, elapsedHours) / hours
+  return initial * left * left
+}
 
 export interface MuscleRecovery {
   group: MuscleGroup
@@ -248,7 +313,7 @@ export function recovery(
   exercise: (id: string) => InsightExercise | undefined,
   now: Date,
 ): MuscleRecovery[] {
-  const fatigue = new Map<MuscleGroup, number>()
+  const freshness = new Map<MuscleGroup, number>()
   const last = new Map<MuscleGroup, number>()
   const done = new Map<MuscleGroup, number>()
   for (const w of workouts) {
@@ -257,14 +322,15 @@ export function recovery(
     const elapsed = (now.getTime() - at) / HOUR
     for (const [group, l] of loads(w, exercise)) {
       last.set(group, Math.max(last.get(group) ?? -Infinity, at))
-      const hours = recoveryHours(l.load)
-      if (elapsed >= hours) continue
-      fatigue.set(group, (fatigue.get(group) ?? 0) + Math.min(1, l.load / 6) * (1 - elapsed / hours))
+      const hours = recoveryHours(l.load, group)
+      const left = remaining(sessionFatigue(l.load), elapsed, hours)
+      if (left <= 0) continue
+      freshness.set(group, (freshness.get(group) ?? 1) * (1 - left))
       done.set(group, Math.max(done.get(group) ?? -Infinity, at + hours * HOUR))
     }
   }
   return MUSCLE_GROUPS.map((group) => {
-    const f = Math.min(1, fatigue.get(group) ?? 0)
+    const f = Math.min(1, Math.max(0, 1 - (freshness.get(group) ?? 1)))
     const percent = Math.round(100 * (1 - f))
     const l = last.get(group)
     const d = done.get(group)
@@ -273,7 +339,7 @@ export function recovery(
       percent,
       status: statusOf(percent),
       last_trained: l !== undefined ? new Date(l).toISOString() : null,
-      recovered_at: f > 0 && d !== undefined ? new Date(d).toISOString() : null,
+      recovered_at: percent < 100 && d !== undefined ? new Date(d).toISOString() : null,
     }
   })
 }

@@ -79,4 +79,39 @@ import Testing
         #expect(strip.exerciseIds.isEmpty)
         #expect(strip.more == 0)
     }
+
+    // MARK: Log card (Dnevnik)
+
+    @Test func slovenianCounts() {
+        #expect(WorkoutText.count(1, "serija", "seriji", "serije", "serij") == "1 serija")
+        #expect(WorkoutText.count(2, "serija", "seriji", "serije", "serij") == "2 seriji")
+        #expect(WorkoutText.count(4, "serija", "seriji", "serije", "serij") == "4 serije")
+        #expect(WorkoutText.count(18, "serija", "seriji", "serije", "serij") == "18 serij")
+        #expect(WorkoutText.count(101, "serija", "seriji", "serije", "serij") == "101 serija")
+    }
+
+    @Test func statsLineHasDurationSetsAndVolume() {
+        let start = Date(timeIntervalSince1970: 1_796_000_000)
+        let w = Workout(startedAt: start, endedAt: start.addingTimeInterval(73 * 60), name: "Upper", entries: [
+            WorkoutEntry(exerciseId: "bench", sets: [
+                WorkoutSet(weightKg: 40, reps: 10, done: true, warmup: true),
+                WorkoutSet(weightKg: 100, reps: 8, done: true), WorkoutSet(weightKg: 100, reps: 7, done: true),
+            ]),
+        ])
+        #expect(WorkoutText.statsLine(w, unit: .kg).hasPrefix("1 h 13 min \u{00B7} 2 seriji \u{00B7} 1"))
+        #expect(WorkoutText.statsLine(w, unit: .kg).hasSuffix(" kg"))
+        let empty = Workout(startedAt: start, endedAt: start.addingTimeInterval(5 * 60), name: "W")
+        #expect(WorkoutText.statsLine(empty, unit: .kg) == "5 min \u{00B7} 0 serij")
+    }
+
+    @Test func bestSetIsTheStrongestByEstimated1RM() {
+        let ramp = WorkoutEntry(exerciseId: "x", sets: [
+            WorkoutSet(weightKg: 60, reps: 11, done: true), WorkoutSet(weightKg: 100, reps: 8, done: true),
+            WorkoutSet(weightKg: 90, reps: 10, done: true), WorkoutSet(weightKg: 120, reps: 1, done: true, warmup: true),
+        ])
+        #expect(WorkoutText.bestSet(ramp, unit: .kg) == "100 kg \u{00D7} 8") // 100×8 ≈ 126.7 > 90×10 = 120
+        #expect(WorkoutText.bestSet(entry([(0, 10), (0, 12)]), unit: .kg) == "\u{00D7} 12")
+        #expect(WorkoutText.bestSet(WorkoutEntry(exerciseId: "x"), unit: .kg) == "")
+    }
 }
+

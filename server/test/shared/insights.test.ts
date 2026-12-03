@@ -6,6 +6,7 @@ import {
   assertTimeZone,
   contributions,
   effort,
+  efforts,
   freshest,
   type InsightExercise,
   type InsightWorkout,
@@ -94,7 +95,7 @@ test('taxonomy: bench is chest + half triceps/shoulders; cardio works nothing; c
 
 test('effort bands and recovery hours match GymCore', () => {
   const set = (rir?: number, rpe?: number) => ({ r: 8, done: true, warmup: false, rir, rpe })
-  assertEquals([undefined, 0, 1, 2, 2.5, 3, 4, 6].map((r) => effort(set(r))), [
+  assertEquals([undefined, 0, 1, 2, 2.5, 3, 4, 5, 6, 9, 24].map((r) => effort(set(r))), [
     1,
     1,
     1,
@@ -103,9 +104,24 @@ test('effort bands and recovery hours match GymCore', () => {
     0.75,
     0.6,
     0.5,
+    0.35,
+    0.2,
+    0.1,
   ])
   assertEquals(effort(set(undefined, 8)), 0.9)
-  assertEquals([0.5, 4, 8, 20].map(recoveryHours), [27, 48, 72, 96])
+  assertEquals([0.5, 4, 20].map((l) => recoveryHours(l, 'chest')), [28, 56, 96])
+  assertEquals(recoveryHours(4, 'biceps'), 42)
+  assertEquals(recoveryHours(4, 'quads'), 70)
+})
+
+test('sets without RIR are judged against the exercise that day (HardSets.efforts)', () => {
+  const s = (w_kg: number, r: number, rir?: number, style?: 'drop') => ({ w_kg, r, done: true, warmup: false, rir, style })
+  assertEquals(efforts([s(60, 11), s(80, 9), s(100, 8, 1)]), [0.1, 0.2, 1])
+  assertEquals(efforts([s(55, 10), s(60, 10), s(65, 10)]), [0.2, 0.9, 1])
+  assertEquals(efforts([s(45, 10), s(45, 8)]), [1, 0.9])
+  assertEquals(efforts([s(100, 8, 1), s(60, 10, undefined, 'drop')]), [1, 1])
+  assertEquals(efforts([s(0, 12)]), [1])
+  assertEquals(efforts([s(60, 8, 3)]), [0.75])
 })
 
 test('weeks: Monday start in the zone, across DST', () => {

@@ -77,4 +77,41 @@ enum WorkoutText {
     private static func number(_ weight: PoundWeight, unit: WeightUnit) -> String {
         WeightFormatter.number(kg: weight.kg, lb: weight.lb, unit: unit)
     }
+
+    /// "3 serije", "18 serij": a count with its Slovenian form (1, 2, 3–4, 5+; by the last two digits).
+    static func count(_ n: Int, _ one: String, _ two: String, _ few: String, _ many: String) -> String {
+        let form = switch n % 100 {
+        case 1: one
+        case 2: two
+        case 3, 4: few
+        default: many
+        }
+        return "\(n) \(form)"
+    }
+
+    /// The Log card's line under the name: "1 h 13 min · 18 serij · 8.677 kg" (volume only when there is some).
+    static func statsLine(_ workout: Workout, unit: WeightUnit) -> String {
+        let seconds = max(0, (workout.endedAt ?? workout.startedAt).timeIntervalSince(workout.startedAt)
+            - workout.pausedSeconds)
+        let minutes = Int((seconds / 60).rounded())
+        let duration = minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min"
+        let sets = count(WorkoutMetrics.workingSetCount(workout), "serija", "seriji", "serije", "serij")
+        let volumeKg = WorkoutMetrics.volumeKg(workout)
+        guard volumeKg > 0 else { return "\(duration) \u{00B7} \(sets)" }
+        let volume = UnitConverter.fromKg(volumeKg, to: unit)
+        return "\(duration) \u{00B7} \(sets) \u{00B7} \(volume.formatted(.number.precision(.fractionLength(0)))) \(unit.rawValue)"
+    }
+
+    /// An exercise's best working set for the Log card: the heaviest by estimated 1RM ("100 kg × 8"), reps only
+    /// for bodyweight ("× 12"), else the summary of its sets (timed, cardio). Empty without working sets.
+    static func bestSet(_ entry: WorkoutEntry, unit: WeightUnit, mode: ExerciseMode = .reps) -> String {
+        let sets = WorkoutMetrics.workingSets(entry)
+        guard !sets.isEmpty else { return "" }
+        guard mode == .reps else { return setsSummary(entry, unit: unit, mode: mode) }
+        let best = sets.max { a, b in
+            OneRepMax.epley(a.weightKg, reps: Double(a.reps)) < OneRepMax.epley(b.weightKg, reps: Double(b.reps))
+        } ?? sets[0]
+        if abs(best.weightKg) < 0.01 { return "\u{00D7} \(sets.map(\.reps).max() ?? best.reps)" }
+        return "\(weightText(best.weight, unit: unit)) \u{00D7} \(best.reps)"
+    }
 }

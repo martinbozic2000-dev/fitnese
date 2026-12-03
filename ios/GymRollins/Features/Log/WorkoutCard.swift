@@ -2,76 +2,93 @@ import GymCore
 import GymData
 import SwiftUI
 
-/// One row in the Log's "Past workouts" list: date/duration, an amber records badge, the workout
-/// name, a summary of the first two exercises' working sets, and a strip of the exercises' photos.
+/// One workout in the Log: the date on the left (day number over the weekday), then the name, a stats line
+/// ("1 h 13 min · 18 serij · 8.677 kg") and each exercise with its best set, at most `exerciseLimit` of them.
 struct WorkoutCard: View {
     let workout: Workout
     let recordCount: Int
     let unit: WeightUnit
-    /// Used to resolve each entry's exercise mode (reps/time/cardio) for its summary; a `nil`
-    /// exercise (not found) falls back to inferring the mode from the sets' shape.
+    /// Resolves each entry's name and mode (reps/time/cardio); a `nil` exercise falls back to the sets' shape.
     var library: ExerciseLibrary?
+
+    /// Four exercises keep a card to a glance; the rest are "+N vaj".
+    static let exerciseLimit = 4
 
     var body: some View {
         NavigationLink(value: workout.id) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(dateAndDuration).font(.caption).foregroundStyle(Theme.textSecondary)
-                    Spacer()
-                    if recordCount > 0 {
-                        Text("\(recordCount) record\(recordCount == 1 ? "" : "s")")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Theme.record)
+            HStack(alignment: .top, spacing: 14) {
+                dateBadge
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(workout.name).font(.headline).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        Spacer(minLength: 4)
+                        if recordCount > 0 {
+                            Label(WorkoutText.count(recordCount, "rekord", "rekorda", "rekordi", "rekordov"),
+                                  systemImage: "trophy.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Theme.record)
+                                .labelStyle(.titleAndIcon)
+                        }
                     }
+                    Text(WorkoutText.statsLine(workout, unit: unit))
+                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    exerciseLines
                 }
-                Text(workout.name).font(.headline).foregroundStyle(Theme.textPrimary)
-                if !summary.isEmpty {
-                    Text(summary).font(.subheadline).foregroundStyle(Theme.textSecondary)
-                }
-                photoStrip
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("log.workout.\(workout.id.uuidString)")
     }
 
-    /// Each exercise's photo (or its body-part icon), as in the workout and the exercise picker. Decorative: the
-    /// summary above names the exercises.
+    private var dateBadge: some View {
+        VStack(spacing: 0) {
+            Text(workout.startedAt.formatted(.dateTime.day()))
+                .font(Theme.number(24, heavy: true)).foregroundStyle(Theme.textPrimary)
+            Text(workout.startedAt.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                .font(.caption2.weight(.bold)).foregroundStyle(Theme.accent)
+        }
+        .frame(width: 44)
+        .padding(.vertical, 6)
+        .background(Theme.cardInner, in: .rect(cornerRadius: 10))
+    }
+
     @ViewBuilder
-    private var photoStrip: some View {
-        let strip = WorkoutText.photoStrip(workout.entries, limit: Self.photoLimit)
-        if !strip.exerciseIds.isEmpty {
-            HStack(spacing: 6) {
-                ForEach(strip.exerciseIds, id: \.self) { id in
-                    ExerciseThumbnail(exercise: library?.exercise(id), size: Self.photoSize)
+    private var exerciseLines: some View {
+        let lines = exercises
+        if !lines.items.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(lines.items.enumerated()), id: \.offset) { _, line in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(line.name).font(.subheadline).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(line.best).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
-                if strip.more > 0 {
-                    Text("+\(strip.more)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                if lines.more > 0 {
+                    Text("+ " + WorkoutText.count(lines.more, "vaja", "vaji", "vaje", "vaj"))
+                        .font(.caption).foregroundStyle(Theme.textTertiary)
                 }
             }
-            .padding(.top, 6)
-            .accessibilityHidden(true)
+            .padding(.top, 2)
         }
     }
 
-    /// Five 40 pt photos fit the narrowest iPhone's card with room for "+N".
-    private static let photoLimit = 5
-    private static let photoSize: CGFloat = 40
-
-    private var dateAndDuration: String {
-        let date = workout.startedAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        let seconds = max(0, (workout.endedAt ?? workout.startedAt).timeIntervalSince(workout.startedAt) - workout.pausedSeconds)
-        return "\(date) \u{00B7} \(DurationFormatter.clock(seconds))"
-    }
-
-    private var summary: String {
-        workout.entries.prefix(2).map { entry in
+    /// The exercises with a working set, in order, at most `exerciseLimit`, and how many more.
+    private var exercises: (items: [(name: String, best: String)], more: Int) {
+        let done = workout.entries.filter { !WorkoutMetrics.workingSets($0).isEmpty }
+        let items = done.prefix(Self.exerciseLimit).map { entry in
             let mode = SetFieldFormat.mode(exercise: library?.exercise(entry.exerciseId), sets: entry.sets)
-            return WorkoutText.setsSummary(entry, unit: unit, mode: mode)
-        }.filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
+            let name = library.map { WorkoutExerciseList.name(of: entry, library: $0) }
+                ?? DisplayName.of(entry.exerciseId)
+            return (name: name,
+                    best: WorkoutText.bestSet(entry, unit: unit, mode: mode))
+        }
+        return (Array(items), max(0, done.count - Self.exerciseLimit))
     }
 }

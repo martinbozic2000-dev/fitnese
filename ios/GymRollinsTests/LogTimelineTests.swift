@@ -38,4 +38,29 @@ import Testing
         let a = walk(daysAgo: 1), b = walk(daysAgo: 4)
         #expect(LogTimeline.merge(workouts: [], outside: [a, b], complete: true).map(\.id) == [a.id, b.id])
     }
+
+    // MARK: Months and filter (Dnevnik)
+
+    @Test func historySplitsIntoMonthsNewestFirst() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let sep = workout(daysAgo: 1), sepWalk = walk(daysAgo: 2)
+        let aug = workout(daysAgo: 30), aug2 = workout(daysAgo: 40)
+        let items = LogTimeline.merge(workouts: [sep, aug, aug2], outside: [sepWalk], complete: true)
+        let months = LogTimeline.months(items, calendar: utc)
+        #expect(months.count == 2)
+        #expect(months[0].items.map(\.id) == [sep.id, sepWalk.id])
+        #expect(months[0].workoutCount == 1) // the walk isn't a workout
+        #expect(months[1].items.map(\.id) == [aug.id, aug2.id])
+        #expect(months[1].start == ISO8601DateFormatter().date(from: "2026-08-01T00:00:00Z"))
+        #expect(LogTimeline.months([], calendar: utc).isEmpty)
+    }
+
+    @Test func treningiHidesOutsideWorkoutsAndVseKeepsThem() {
+        let w = workout(daysAgo: 1), a = walk(daysAgo: 2)
+        let items = LogTimeline.merge(workouts: [w], outside: [a], complete: true)
+        #expect(LogTimeline.filter(items, includeOutside: false).map(\.id) == [w.id])
+        #expect(LogTimeline.filter(items, includeOutside: true).map(\.id) == [w.id, a.id])
+    }
 }
+

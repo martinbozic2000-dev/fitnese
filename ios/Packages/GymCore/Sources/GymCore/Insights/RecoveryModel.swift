@@ -39,26 +39,50 @@ public struct MuscleRecovery: Equatable, Sendable, Identifiable {
 /// Recovery per muscle group from recent workouts. Pure and deterministic (`now` is injected).
 ///
 /// Per workout (at `endedAt ?? startedAt`) and group, `load` = Σ set effort × role weight (primary 1, secondary
-/// 0.5; see `MuscleLoads`). The session leaves fatigue `min(1, load / 6)` that decays linearly to zero over
-/// `clamp(24 + 6 × load, 24, 96)` hours — about 48 h for a normal 4-set session, up to 4 days for high volume.
-/// Sessions stack (sum, capped at 1). Recovery % = round(100 × (1 − fatigue)).
+/// 0.5; effort from each set's RIR, estimated from its weight when not logged: see `HardSets.efforts`). A session
+/// leaves fatigue `0.9 × (1 − e^(−load / 4))` (more sets add less and less; one session never empties a muscle) that
+/// fades as `(1 − t / T)²` (fast at first, slow at the end) over `T = clamp(24 + 8 × load, 24, 96) h × rate`, where
+/// small, quick-recovering groups (arms, delts, traps, calves, abs) take 0.75 of the time and the big leg and
+/// lower-back groups 1.25. Sessions combine as `1 − Π(1 − fatigue)`. Recovery % = round(100 × (1 − fatigue)).
 /// Keep in sync with `server/src/shared/insights.ts` (shared fixture `fixtures/insights.json`).
 public enum RecoveryModel {
-    /// Effective sets that leave a group fully fatigued right after the session.
-    public static let saturationLoad = 6.0
+    /// Fatigue a session leaves at most, and the load that leaves ~63 % of that.
+    public static let maxSessionFatigue = 0.9
+    public static let loadScale = 4.0
     public static let minHours = 24.0
-    public static let hoursPerSet = 6.0
+    public static let hoursPerLoad = 8.0
     public static let maxHours = 96.0
     /// Workouts older than this can't leave fatigue (the longest recovery window).
-    public static let lookback: TimeInterval = maxHours * 3_600
+    public static let lookback: TimeInterval = maxHours * 1.25 * 3_600
 
-    public static func recoveryHours(load: Double) -> Double {
-        min(max(minHours + hoursPerSet * load, minHours), maxHours)
+    /// Recovery time relative to a chest/back group.
+    public static func rate(_ group: MuscleGroup) -> Double {
+        switch group {
+        case .biceps, .triceps, .forearms, .shoulders, .traps, .calves, .abs: 0.75
+        case .quads, .hamstrings, .glutes, .lowerBack: 1.25
+        case .chest, .upperBack, .lats, .adductors, .abductors: 1
+        }
+    }
+
+    public static func recoveryHours(load: Double, group: MuscleGroup) -> Double {
+        min(max(minHours + hoursPerLoad * load, minHours), maxHours) * rate(group)
+    }
+
+    /// Fatigue right after a session with `load` on a group, 0…`maxSessionFatigue`.
+    public static func sessionFatigue(load: Double) -> Double {
+        maxSessionFatigue * (1 - exp(-max(0, load) / loadScale))
+    }
+
+    /// What's left of `initial` fatigue `elapsedHours` into a recovery of `hours`.
+    public static func remaining(_ initial: Double, elapsedHours: Double, hours: Double) -> Double {
+        guard elapsedHours < hours else { return 0 }
+        let left = 1 - max(0, elapsedHours) / hours
+        return initial * left * left
     }
 
     /// Every `MuscleGroup` in declaration order. `workouts` should be finished workouts; ones after `now` are ignored.
     public static func compute(workouts: [Workout], exercise: (String) -> Exercise?, now: Date) -> [MuscleRecovery] {
-        var fatigue: [MuscleGroup: Double] = [:]
+        var freshness: [MuscleGroup: Double] = [:]
         var lastTrained: [MuscleGroup: Date] = [:]
         var recoveredAt: [MuscleGroup: Date] = [:]
         for workout in workouts {
@@ -67,18 +91,18 @@ public enum RecoveryModel {
             let elapsedHours = now.timeIntervalSince(at) / 3_600
             for (group, load) in MuscleLoads.of(workout, exercise: exercise) {
                 lastTrained[group] = max(lastTrained[group] ?? .distantPast, at)
-                let hours = recoveryHours(load: load.load)
-                guard elapsedHours < hours else { continue }
-                let initial = min(1, load.load / saturationLoad)
-                fatigue[group, default: 0] += initial * (1 - elapsedHours / hours)
-                let done = at.addingTimeInterval(hours * 3_600)
-                recoveredAt[group] = max(recoveredAt[group] ?? .distantPast, done)
+                let hours = recoveryHours(load: load.load, group: group)
+                let left = remaining(sessionFatigue(load: load.load), elapsedHours: elapsedHours, hours: hours)
+                guard left > 0 else { continue }
+                freshness[group, default: 1] *= 1 - left
+                recoveredAt[group] = max(recoveredAt[group] ?? .distantPast, at.addingTimeInterval(hours * 3_600))
             }
         }
         return MuscleGroup.allCases.map { group in
-            let f = min(1, fatigue[group] ?? 0)
-            return MuscleRecovery(group: group, percent: Int((100 * (1 - f)).rounded()), fatigue: f,
-                                  lastTrained: lastTrained[group], recoveredAt: f > 0 ? recoveredAt[group] : nil)
+            let f = min(1, max(0, 1 - (freshness[group] ?? 1)))
+            let percent = Int((100 * (1 - f)).rounded())
+            return MuscleRecovery(group: group, percent: percent, fatigue: f, lastTrained: lastTrained[group],
+                                  recoveredAt: percent < 100 ? recoveredAt[group] : nil)
         }
     }
 

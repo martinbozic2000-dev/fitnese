@@ -104,5 +104,7 @@ jobs:
             -only-testing:GymRollinsTests/OtherAppsImportTests \
             -only-testing:GymRollinsTests/ImportFixtureSyncTests \
             -only-testing:GymRollinsTests/ImportSourceHelpTests \
+            -only-testing:GymRollinsTests/LogTimelineTests \
+            -only-testing:GymRollinsTests/WorkoutTextTests \
             | tee "$RUNNER_TEMP/test.log" | grep -E "error:|✘|✔ Test run|Test run with|TEST (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log" || { tail -200 "$RUNNER_TEMP/test.log"; exit 1; }

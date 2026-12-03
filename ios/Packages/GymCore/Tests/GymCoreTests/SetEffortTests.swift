@@ -72,6 +72,7 @@ import Testing
             $0.with(rir: SetEffort.toggled($0.rir, tapping: 3))
         }
         #expect(MuscleLoads.of(workout, exercise: InsightsFixture.lookup)[.chest]?.load == 2)
-        #expect(MuscleLoads.of(rated, exercise: InsightsFixture.lookup)[.chest]?.load == 1.75)
+        // 0.75 for the rated set; the other 60×8, judged against it, is a working set at RIR 2 (0.9).
+        #expect(MuscleLoads.of(rated, exercise: InsightsFixture.lookup)[.chest]?.load == 1.65)
     }
 }

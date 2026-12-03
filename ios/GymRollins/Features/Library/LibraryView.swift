@@ -9,7 +9,9 @@ struct LibraryView: View {
 
     @Environment(AppEnvironment.self) private var env
     @State private var query = ""
-    @State private var bodyPart: String?
+    /// The Library's filters (owner, 2026-12-03): the muscle an exercise targets, then what it's done with.
+    @State private var muscle: MuscleGroup?
+    @State private var gear: ExerciseGear?
     @State private var createRequest: CreateRequest?
     @State private var showSettings = false
     /// The header shows the search field in place of its pill (owner, 2026-11-19: search behind a button in the
@@ -18,15 +20,21 @@ struct LibraryView: View {
 
     var body: some View {
         // Searched once per body pass: the empty state, the header's count and the rows all read it.
-        let results = env.library.search(query: query, bodyPart: bodyPart)
+        let searched = env.library.search(query: query)
+        let results = ExerciseFilter.apply(searched, muscle: muscle, gear: gear)
         NavigationStack {
             ScrollView {
                 // Lazy stack: the library has 1000+ entries, so rows must only be realized near
                 // the visible viewport. UI tests that need a deep row search/filter it into view
                 // (or scroll for it) instead of relying on it being eagerly present off-screen.
                 LazyVStack(alignment: .leading, spacing: 8) {
-                    filterBar
+                    filterBars(searched)
                     if results.isEmpty && !query.isEmpty { emptyState }
+                    if results.isEmpty && query.isEmpty {
+                        Text("Ni vaj za ta izbor.").font(.subheadline).foregroundStyle(Theme.textSecondary)
+                            .frame(maxWidth: .infinity).padding(.vertical, 16)
+                            .accessibilityIdentifier("library.filter.empty")
+                    }
                     ForEach(results) { ex in
                         NavigationLink(value: ex.id) {
                             ExerciseRow(exercise: ex, fallbackName: ex.name,
@@ -50,7 +58,7 @@ struct LibraryView: View {
         }
     }
 
-    /// Settings, then the pill with the count of exercises shown (it follows the body-part filter and the search),
+    /// Settings, then the pill with the count of exercises shown (it follows the filters and the search),
     /// then Search and New exercise. Searching, the field takes the pill's place and ✕ closes it.
     private func header(count: Int) -> some View {
         HStack(spacing: 8) {
@@ -63,8 +71,8 @@ struct LibraryView: View {
                         .accessibilityIdentifier("library.closeSearch")
                 }
             } else {
-                HeaderPill(title: "Library",
-                           subtitle: count == 1 ? "1 exercise" : "\(count.formatted()) exercises", prefix: "library")
+                HeaderPill(title: "Vaje",
+                           subtitle: WorkoutText.count(count, "vaja", "vaji", "vaje", "vaj"), prefix: "library")
                 HeaderButtons {
                     Button { withAnimation(.snappy) { searching = true } } label: {
                         HeaderIcon(systemName: "magnifyingglass")
@@ -79,7 +87,7 @@ struct LibraryView: View {
         }
     }
 
-    /// Back to the whole library (under the body-part filter).
+    /// Back to the whole library (under the filters).
     private func closeSearch() {
         withAnimation(.snappy) {
             query = ""
@@ -100,14 +108,39 @@ struct LibraryView: View {
         .padding(.vertical, 16)
     }
 
-    private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    chip(title: "All", id: "all", selected: bodyPart == nil) { bodyPart = nil }
-                    ForEach(env.library.bodyParts, id: \.self) { part in
-                        chip(title: DisplayName.of(part), id: part, selected: bodyPart == part) { bodyPart = part }
+    /// Two rows of chips: the muscle (its target, not secondary muscles) and the gear. Each row only offers what the
+    /// search and the other row leave something for, so biceps then lists just the gear there are biceps exercises
+    /// for. Tapping a chosen chip again clears it.
+    private func filterBars(_ searched: [Exercise]) -> some View {
+        let muscleCounts = ExerciseFilter.counts(ExerciseFilter.apply(searched, muscle: nil, gear: gear)).muscles
+        let gearCounts = ExerciseFilter.counts(ExerciseFilter.apply(searched, muscle: muscle, gear: nil)).gear
+        return VStack(alignment: .leading, spacing: 6) {
+            chipRow(label: "Mišica") {
+                chip(title: "Vse", id: "all", selected: muscle == nil) { muscle = nil }
+                ForEach(MuscleGroup.allCases.filter { muscleCounts[$0, default: 0] > 0 || $0 == muscle }) { group in
+                    chip(title: MuscleNameSl.of(group), id: group.rawValue, selected: muscle == group) {
+                        muscle = muscle == group ? nil : group
                     }
+                }
+            }
+            chipRow(label: "Oprema") {
+                chip(title: "Vse", id: "gear.all", selected: gear == nil) { gear = nil }
+                ForEach(ExerciseGear.allCases.filter { gearCounts[$0, default: 0] > 0 || $0 == gear }) { kind in
+                    chip(title: kind.nameSl, id: "gear.\(kind.rawValue)", selected: gear == kind) {
+                        gear = gear == kind ? nil : kind
+                    }
+                }
+            }
+        }
+    }
+
+    private func chipRow<Chips: View>(label: String, @ViewBuilder chips: () -> Chips) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) { chips() }
                 }
             }
         }

@@ -51,7 +51,8 @@ struct InsightsFixtureTests {
         let sec: Int?
         let done, warmup: Bool
         let rir, rpe: Double?
-        enum CodingKeys: String, CodingKey { case r, sec, done, warmup, rir, rpe, weightKg = "w_kg" }
+        let style: String?
+        enum CodingKeys: String, CodingKey { case r, sec, done, warmup, rir, rpe, style, weightKg = "w_kg" }
     }
 
     struct Expected: Decodable {
@@ -86,7 +87,7 @@ struct InsightsFixtureTests {
                 entries: w.entries.map { e in
                     WorkoutEntry(exerciseId: e.exerciseId, sets: e.sets.map {
                         WorkoutSet(weightKg: $0.weightKg, reps: $0.r, sec: $0.sec, done: $0.done, warmup: $0.warmup,
-                                   rir: $0.rir, rpe: $0.rpe)
+                                   rir: $0.rir, rpe: $0.rpe, style: $0.style.flatMap(SetStyle.init(rawValue:)))
                     })
                 })
     }

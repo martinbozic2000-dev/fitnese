@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// The system calendar (`UICalendarView`, the graphical date picker's own view) with a dot under each day that has a
-/// finished workout (Fitness' green) or a planned one (the red action colour). Days before today keep their dots but
-/// can't be picked: Today never shows a past day.
+/// finished workout (Fitness' green) or a planned one (the red action colour). It pages back through the whole
+/// history too (owner, 2026-12-03): a past day is picked to see what was done on it.
 struct TrainingCalendarView: UIViewRepresentable {
     let selected: Date
     let now: Date
@@ -19,7 +19,7 @@ struct TrainingCalendarView: UIViewRepresentable {
         view.locale = .current
         // The coral, as the date picker had: the dark red fill measured 2.4:1 under the chosen day's number.
         view.tintColor = UIColor(Theme.accent)
-        view.availableDateRange = DateInterval(start: calendar.startOfDay(for: now), end: .distantFuture)
+        view.availableDateRange = DateInterval(start: .distantPast, end: .distantFuture)
         view.visibleDateComponents = calendar.dateComponents([.calendar, .era, .year, .month], from: selected)
         view.delegate = context.coordinator
         let selection = UICalendarSelectionSingleDate(delegate: context.coordinator)

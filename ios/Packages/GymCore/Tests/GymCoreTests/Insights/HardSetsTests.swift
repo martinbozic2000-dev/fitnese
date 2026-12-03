@@ -24,11 +24,37 @@ struct HardSetsTests {
         #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 2)) == 0.9)
         #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 3)) == 0.75)
         #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 4)) == 0.6)
-        #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 6)) == 0.5)
+        #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 5)) == 0.5)
+        #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 6)) == 0.35)
+        #expect(HardSets.effort(rir: 9) == 0.2)
+        #expect(HardSets.effort(rir: 24) == 0.1)
+        #expect(HardSets.effort(rir: -1) == 1)
         #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rpe: 8)) == 0.9) // RIR 2
         #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rpe: 10)) == 1)
         #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 2, rpe: 10)) == 0.9) // RIR wins
         #expect(HardSets.effort(WorkoutSet(weightKg: 1, reps: 1, rir: 2.5)) == 0.9) // rounds down to the harder band
+    }
+
+    @Test func setsWithoutRirAreJudgedAgainstTheExercisesStrengthThatDay() {
+        // Ramp to a logged top set: 100×8 at RIR 1 → 1RM 130 → 80 kg allows ~19 reps (RIR 9.75), 60 kg ~35.
+        let ramp = [WorkoutSet(weightKg: 60, reps: 11, done: true), WorkoutSet(weightKg: 80, reps: 9, done: true),
+                    WorkoutSet(weightKg: 100, reps: 8, done: true, rir: 1)]
+        #expect(HardSets.efforts(ramp) == [0.1, 0.2, 1])
+        // Nothing logged: the best set is taken at RIR 1; 55×10 before 65×10 is easy, 60×10 a working set.
+        let rows = [WorkoutSet(weightKg: 55, reps: 10, done: true), WorkoutSet(weightKg: 60, reps: 10, done: true),
+                    WorkoutSet(weightKg: 65, reps: 10, done: true)]
+        #expect(HardSets.efforts(rows) == [0.2, 0.9, 1])
+        // Same weight, fewer reps as the sets go on: all hard.
+        let straight = [WorkoutSet(weightKg: 45, reps: 10, done: true), WorkoutSet(weightKg: 45, reps: 8, done: true)]
+        #expect(HardSets.efforts(straight) == [1, 0.9])
+        // A drop set without RIR goes to failure; bodyweight and timed sets count fully.
+        let drop = [WorkoutSet(weightKg: 100, reps: 8, done: true, rir: 1),
+                    WorkoutSet(weightKg: 60, reps: 10, done: true, style: .drop)]
+        #expect(HardSets.efforts(drop) == [1, 1])
+        #expect(HardSets.efforts([WorkoutSet(weightKg: 0, reps: 12, done: true)]) == [1])
+        #expect(HardSets.efforts([WorkoutSet(weightKg: 0, reps: 0, sec: 45, done: true)]) == [1])
+        // A logged RIR is used as it is.
+        #expect(HardSets.efforts([WorkoutSet(weightKg: 60, reps: 8, done: true, rir: 3)]) == [0.75])
     }
 
     @Test func loadsPerGroupForOneWorkout() {

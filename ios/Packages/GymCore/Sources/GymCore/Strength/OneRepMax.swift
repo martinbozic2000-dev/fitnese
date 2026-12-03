@@ -18,4 +18,13 @@ public enum OneRepMax {
         case .lombardi: return weightKg * pow(r, 0.10)
         }
     }
+
+    /// Epley without the rep limit, for comparing the sets of one exercise (`HardSets.efforts`):
+    /// weight × (1 + reps / 30).
+    public static func epley(_ weightKg: Double, reps: Double) -> Double { weightKg * (1 + reps / 30) }
+
+    /// The reps `weightKg` allows at `oneRepMax` (Epley inverted); negative when it's above it.
+    public static func epleyReps(_ oneRepMax: Double, weight weightKg: Double) -> Double {
+        30 * (oneRepMax / weightKg - 1)
+    }
 }
