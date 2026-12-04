@@ -1,4 +1,5 @@
-# Reads the latest TestFlight crash reports (shared by a tester from the crash alert) through the App Store Connect
+# Lists what App Store Connect did with the latest uploaded builds, then
+# reads the latest TestFlight crash reports (shared by a tester from the crash alert) through the App Store Connect
 # API and prints what crashed: the exception and the crashed thread's frames. Prints no key and no tester details.
 # Run it by hand (Actions > Crash logs > Run workflow) or by pushing main to the probe-crashes branch:
 #   git push -f origin origin/main:refs/heads/probe-crashes
@@ -7,7 +8,7 @@ name: Crash logs
 on:
   workflow_dispatch:
   push:
-    branches: [probe-crashes]
+    branches: [probe-crashes, probe-builds]
 
 jobs:
   crash-logs:
@@ -45,6 +46,12 @@ jobs:
           PY
           chmod 600 "$KEY"
           echo "KEY_PATH=$KEY" >> "$GITHUB_ENV"
+
+      # What Apple did with the latest uploads: processed or rejected, offered to testers or held back.
+      - name: Latest builds on TestFlight
+        run: |
+          BUNDLE=$(grep -m1 "APP_BUNDLE_ID" ios/Config/Base.xcconfig | sed 's/.*= *//')
+          python3 scripts/asc-builds.py "$KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$BUNDLE" 12 || true
 
       - name: Latest crash reports
         run: |
