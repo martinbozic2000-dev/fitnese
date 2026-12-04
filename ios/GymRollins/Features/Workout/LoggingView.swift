@@ -97,7 +97,10 @@ struct LoggingView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .sheet(isPresented: $showRestSettings) { RestSettingsSheet(model: model, exercise: exercise) }
+        .sheet(isPresented: $showRestSettings) {
+            RestSettingsSheet(model: model, exercise: exercise,
+                              usual: model.exerciseId.flatMap { env.usualRest(exerciseId: $0) })
+        }
         .sheet(isPresented: $showHistory) {
             // `ExerciseHistoryView` doesn't wrap its own `NavigationStack` (nesting one inside
             // Body's existing stack broke that push entry point), so the sheet provides it here.
@@ -343,10 +346,11 @@ struct LoggingView: View {
         let showsRest = !dynamicTypeSize.isAccessibilitySize
         let workingRest = DurationFormatter.clock(model.restSeconds)
         let warmupRest = DurationFormatter.clock(model.warmupRestSeconds(profile: env.profile))
-        // The rest before each set: the warm-up rest before the first set after the warm-ups, else the exercise's
-        // ("–" for a warm-up or drop set, drawn by the row).
+        // The rest before each set: on a done set the rest actually taken (`ActualRest`), else the warm-up rest before
+        // the first set after the warm-ups, else the exercise's ("–" for a warm-up or drop set, drawn by the row).
         let restLabel: (Int) -> String? = { offset in
             guard showsRest else { return nil }
+            if let taken = ActualRest.before(sets, at: offset, mode: mode) { return DurationFormatter.clock(TimeInterval(taken)) }
             return RestBefore.of(sets, at: offset) == .afterWarmup ? warmupRest : workingRest
         }
         return VStack(alignment: .leading, spacing: 8) {

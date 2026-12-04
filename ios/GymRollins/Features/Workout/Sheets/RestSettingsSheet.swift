@@ -88,13 +88,14 @@ struct RestSettingsSheet: View {
 }
 
 extension RestSettingsSheet {
-    /// The exercise screen's rest sheet: the exercise's own working rest (both modes, suggested from the workout's or
-    /// today's default) and, in a workout, the workout's warm-up rest.
+    /// The exercise screen's rest sheet: the exercise's own working rest (both modes, suggested from the owner's
+    /// `usual` rest on it, else from the workout's or today's default) and, in a workout, the workout's warm-up rest.
     @MainActor
-    init(model: ExerciseScreenModel, exercise: Exercise?) {
+    init(model: ExerciseScreenModel, exercise: Exercise?, usual: Int? = nil) {
         let working = Binding(get: { model.restSeconds }, set: { model.setRestSeconds($0) })
         let footnote = Self.footnote(exerciseName: exercise.map { DisplayName.of($0.name) } ?? "This exercise")
-        let suggested = TimeInterval(ExerciseRest.suggested(for: exercise, defaultSec: Int(model.defaultRestSeconds)))
+        let suggested = TimeInterval(ExerciseRest.suggested(for: exercise, defaultSec: Int(model.defaultRestSeconds),
+                                                            usual: usual))
         switch model {
         case .workout(let session, _):
             self.init(working: working,

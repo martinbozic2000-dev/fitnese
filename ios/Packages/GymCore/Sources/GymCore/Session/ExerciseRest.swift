@@ -1,8 +1,9 @@
 import Foundation
 
-/// Rest between working sets for one exercise: the owner's own choice for it, else a suggestion by its type. Big
-/// barbell lifts rest at least `bigLiftSec` and single-muscle moves at most `isolationSec`; everything else rests the
-/// default (Settings', or the day's).
+/// Rest between working sets for one exercise: the owner's own choice for it, else the rest they usually take on it
+/// (`ActualRest.usual`, from their latest workouts), else a suggestion by its type. Big barbell lifts rest at least
+/// `bigLiftSec` and single-muscle moves at most `isolationSec`; everything else rests the default (Settings', or the
+/// day's).
 public enum ExerciseRest {
     public enum Kind: Equatable, Sendable { case bigLift, isolation, other }
 
@@ -26,8 +27,10 @@ public enum ExerciseRest {
         return .other
     }
 
-    /// bigLift → max(default, 180); isolation → min(default, 90); other, or an unknown exercise → default.
-    public static func suggested(for exercise: Exercise?, defaultSec: Int) -> Int {
+    /// The owner's usual rest on the exercise when there is one; else bigLift → max(default, 180); isolation →
+    /// min(default, 90); other, or an unknown exercise → default.
+    public static func suggested(for exercise: Exercise?, defaultSec: Int, usual: Int? = nil) -> Int {
+        if let usual { return usual }
         guard let exercise else { return defaultSec }
         switch kind(of: exercise) {
         case .bigLift: return max(defaultSec, bigLiftSec)
@@ -36,14 +39,14 @@ public enum ExerciseRest {
         }
     }
 
-    /// The rest after a working set: the owner's own (`custom`), else the suggestion.
-    public static func working(custom: Int?, exercise: Exercise?, defaultSec: Int) -> Int {
-        custom ?? suggested(for: exercise, defaultSec: defaultSec)
+    /// The rest after a working set: the owner's own (`custom`), else the suggestion (their usual rest first).
+    public static func working(custom: Int?, exercise: Exercise?, defaultSec: Int, usual: Int? = nil) -> Int {
+        custom ?? suggested(for: exercise, defaultSec: defaultSec, usual: usual)
     }
 
     /// What to keep as the exercise's own rest when the owner picks `seconds`: nil when it is the suggestion, so the
     /// exercise keeps following the suggestion (and later default changes).
-    public static func custom(choosing seconds: Int, exercise: Exercise?, defaultSec: Int) -> Int? {
-        seconds == suggested(for: exercise, defaultSec: defaultSec) ? nil : seconds
+    public static func custom(choosing seconds: Int, exercise: Exercise?, defaultSec: Int, usual: Int? = nil) -> Int? {
+        seconds == suggested(for: exercise, defaultSec: defaultSec, usual: usual) ? nil : seconds
     }
 }

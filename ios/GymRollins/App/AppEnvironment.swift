@@ -60,6 +60,9 @@ final class AppEnvironment {
     /// The insights and resolved outside workouts until their data may have changed (`AppEnvironment+Insights`). Not
     /// observed: filling it from a view's refresh never invalidates a view.
     @ObservationIgnored var insightsMemo = InsightsMemo()
+    /// Each exercise's usual rest (`ActualRest.usual`) as of `dataRevision` (`AppEnvironment+ExerciseRest`). Not
+    /// observed: filling it while a view reads a rest never invalidates a view.
+    @ObservationIgnored var usualRestMemo = UsualRestMemo()
     /// This session's Health reads per workout and the attached recordings last seen (`AppEnvironment+Measured`). Not
     /// observed: a read from a view's task never invalidates a view.
     @ObservationIgnored var measuredMemo = MeasuredMemo()
