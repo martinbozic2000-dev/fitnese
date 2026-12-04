@@ -109,9 +109,11 @@ final class WorkoutSession: Identifiable {
     /// (none before a warm-up or drop set, nor after the exercise's last set). Always acts on the
     /// entry the caller shows, never on `currentEntryId` (which may already have advanced).
     /// `sec` of nil keeps the set's existing duration. `weight` is stored with its pound number.
-    func logNextSet(entryId: UUID, weight: PoundWeight, reps: Int, sec: Int? = nil) {
+    /// `loggedAt` is when the set was really logged, when that isn't now (a tap on the watch that took a while to
+    /// arrive): the set's completion time and its rest count from it.
+    func logNextSet(entryId: UUID, weight: PoundWeight, reps: Int, sec: Int? = nil, loggedAt: Date? = nil) {
         guard let entry = entry(entryId), let next = entry.sets.first(where: { !$0.done }) else { return }
-        let date = now()
+        let date = loggedAt ?? now()
         apply(workout.updatingSet(entryId: entryId, setId: next.id) {
             $0.with(weight: weight, reps: reps).with(sec: sec ?? $0.sec).completing(at: date)
         })
@@ -274,6 +276,10 @@ final class WorkoutSession: Identifiable {
     var lastSetAt: Date? { completedSetDates.max() }
 
     private var completedSetDates: [Date] { workout.entries.flatMap(\.sets).compactMap(\.completedAt) }
+
+    /// The latest thing known to have happened in this workout: its last logged set, else its start
+    /// (`WatchLogTime.completionDate`'s floor for a set logged on the watch).
+    var latestLoggedDate: Date { completedSetDates.max() ?? workout.startedAt }
 
     /// The workout's duration if it ends at `end` (pauses excluded).
     func duration(endingAt end: Date) -> TimeInterval { clock.duration(endingAt: end) }

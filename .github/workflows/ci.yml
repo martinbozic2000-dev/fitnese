@@ -73,7 +73,8 @@ jobs:
             | tee "$RUNNER_TEMP/build.log" | grep -E "error:|BUILD" || true
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.log" || { tail -150 "$RUNNER_TEMP/build.log"; exit 1; }
 
-  # The app's import unit tests (Motra .xlsx, the other apps' CSVs, aliases) on a simulator. Only these suites:
+  # The app's import unit tests (Motra .xlsx, the other apps' CSVs, aliases) and the Apple Watch's commands (a set
+  # logged on the watch) on a simulator. Only these suites:
   # the whole app test bundle takes far longer than a CI run should.
   app-import-tests:
     runs-on: macos-26
@@ -106,5 +107,7 @@ jobs:
             -only-testing:GymRollinsTests/ImportSourceHelpTests \
             -only-testing:GymRollinsTests/LogTimelineTests \
             -only-testing:GymRollinsTests/WorkoutTextTests \
+            -only-testing:GymRollinsTests/WatchCommandHandlerTests \
+            -only-testing:GymRollinsTests/WatchSessionActionTests \
             | tee "$RUNNER_TEMP/test.log" | grep -E "error:|✘|✔ Test run|Test run with|TEST (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log" || { tail -200 "$RUNNER_TEMP/test.log"; exit 1; }

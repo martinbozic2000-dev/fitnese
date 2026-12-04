@@ -57,6 +57,41 @@ import Testing
         #expect(abs(set.weightKg - UnitConverter.toKg(145, from: .lb)) < 1e-9)
     }
 
+    @Test func aSetLoggedOnTheWatchIsDoneWhenItWasTappedNotWhenTheTapArrived() {
+        let s = Fixture.makeSession(clock)
+        recorder.session = s
+        let handler = makeHandler()
+        let tapped = clock.now.addingTimeInterval(40)
+        clock.now = tapped
+        let log = logBench(s, weight: 135)
+        clock.now = tapped.addingTimeInterval(90) // the phone wasn't reachable: the tap was queued
+        #expect(handler.handle(log) == .applied)
+        #expect(s.workout.entries[0].sets[0].completedAt == tapped)
+        #expect(s.rest?.startedAt == tapped) // the rest has been running since the set ended
+    }
+
+    @Test func aWatchTapFromBeforeTheSetLoggedLastIsDoneNow() {
+        let s = Fixture.makeSession(clock)
+        recorder.session = s
+        let handler = makeHandler()
+        let start = clock.now
+        let bench = s.workout.entries[0]
+        clock.now = start.addingTimeInterval(100)
+        s.logNextSet(entryId: bench.id, weightKg: 60, reps: 8) // on the phone
+        let stale = WatchCommand(issuedAt: start.addingTimeInterval(50), action: .logSet(
+            workoutId: s.workout.id, entryId: bench.id, setId: bench.sets[1].id, weight: 135, unit: .lb, reps: 8))
+        clock.now = start.addingTimeInterval(120)
+        #expect(handler.handle(stale) == .applied)
+        #expect(s.workout.entries[0].sets[1].completedAt == start.addingTimeInterval(120))
+        // So is one from a watch whose clock runs ahead of the phone's.
+        let curl = s.workout.entries[2]
+        let ahead = WatchCommand(issuedAt: start.addingTimeInterval(125), action: .logSet(
+            workoutId: s.workout.id, entryId: curl.id, setId: curl.sets[0].id, weight: 26, unit: .lb, reps: 10))
+        clock.now = start.addingTimeInterval(124)
+        #expect(handler.handle(ahead) == .applied)
+        #expect(s.workout.entries[2].sets[0].completedAt == start.addingTimeInterval(124))
+    }
+
     @Test func addSetAndPauseApplyOnlyToTheRunningWorkout() {
         let s = Fixture.makeSession(clock)
         recorder.session = s

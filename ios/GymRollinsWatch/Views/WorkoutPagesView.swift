@@ -79,12 +79,16 @@ struct MetricsPageView: View {
                 .font(.system(.title, design: .rounded).monospacedDigit().weight(.semibold))
             metric(app.recorder.activeCalories.map { "\(Int($0.rounded()))" } ?? "–", label: "kcal")
             HStack(spacing: 4) {
-                Text(app.recorder.heartRate.map { "\(Int($0.rounded()))" } ?? "--")
-                    .font(.system(.title2, design: .rounded).monospacedDigit().weight(.semibold))
-                Image(systemName: "heart.fill").foregroundStyle(.red)
+                HStack(spacing: 4) {
+                    Text(app.recorder.heartRate.map { "\(Int($0.rounded()))" } ?? "--")
+                        .font(.system(.title2, design: .rounded).monospacedDigit().weight(.semibold))
+                    Image(systemName: "heart.fill").foregroundStyle(.red)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(app.recorder.heartRate.map { "Utrip \(Int($0.rounded()))" } ?? "Utrip ni znan")
+                Spacer(minLength: 0)
+                if app.recorder.status.isRunning { MotionMark() }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(app.recorder.heartRate.map { "Utrip \(Int($0.rounded()))" } ?? "Utrip ni znan")
             if let total = workout.liftedTotal {
                 metric(WatchFormat.weight(total.rounded()), label: "\(workout.unit?.rawValue ?? "kg") skupaj")
             }
@@ -98,6 +102,39 @@ struct MetricsPageView: View {
             Text(label).font(.footnote).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A small wave beside the heart rate while the session runs: green while the wrist's motion is being written (for
+/// automatic rep counting), grey for the first seconds, orange when nothing is being written. Looked at again every
+/// few seconds, so a recording that stops shows.
+struct MotionMark: View {
+    @Environment(WatchAppModel.self) private var app
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 5)) { context in
+            let health = app.motion.health(at: context.date)
+            Image(systemName: "waveform.path")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Self.color(health))
+                .accessibilityLabel(Self.label(health))
+        }
+    }
+
+    static func color(_ health: MotionRecordingHealth) -> Color {
+        switch health {
+        case .recording: WatchTheme.success
+        case .starting: .secondary
+        case .off, .stalled: .orange
+        }
+    }
+
+    static func label(_ health: MotionRecordingHealth) -> String {
+        switch health {
+        case .recording: "Gibanje se snema"
+        case .starting: "Snemanje gibanja se začenja"
+        case .off, .stalled: "Gibanje se ne snema"
+        }
     }
 }
 

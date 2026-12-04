@@ -53,7 +53,7 @@ final class WatchCommandHandler {
 
     func handle(_ command: WatchCommand) -> Outcome {
         guard !ledger.contains(command.id) else { return .duplicate }
-        let outcome = apply(command.action)
+        let outcome = apply(command.action, issuedAt: command.issuedAt)
         if case .requestState = command.action {} else { remember(command.id) }
         if outcome == .ignored {
             Self.log.notice("Watch command ignored: it no longer applies (\(String(describing: command.action), privacy: .public))")
@@ -63,7 +63,7 @@ final class WatchCommandHandler {
 
     // MARK: Private
 
-    private func apply(_ action: WatchAction) -> Outcome {
+    private func apply(_ action: WatchAction, issuedAt: Date) -> Outcome {
         switch action {
         case .requestState:
             return .stateRequested
@@ -108,7 +108,13 @@ final class WatchCommandHandler {
             guard let session = hooks.session(), let activity = activityAction(action, session: session) else {
                 return .ignored
             }
-            return session.perform(activity, exercise: hooks.exercise) ? .applied : .ignored
+            // A set is done when it was tapped on the watch, not when the tap got here (`WatchLogTime`).
+            var loggedAt: Date?
+            if case .logSet = action {
+                loggedAt = WatchLogTime.completionDate(issuedAt: issuedAt, now: session.currentDate,
+                                                       notBefore: session.latestLoggedDate)
+            }
+            return session.perform(activity, exercise: hooks.exercise, loggedAt: loggedAt) ? .applied : .ignored
         }
     }
 

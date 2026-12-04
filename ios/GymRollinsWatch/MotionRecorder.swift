@@ -1,29 +1,50 @@
 import CoreMotion
 import Foundation
 import GymWatchLink
+import Observation
 import os
 import WatchKit
 
 /// Records motion while the watch's workout session runs (automatic rep counting, step 1): the watch's own device
-/// motion at 50 Hz (`MotionRecordingFormat`), and, when AirPods are connected to this watch and it can read them
-/// (watchOS 11 or later), the head's motion too, in a second file (owner, 2026-12-03: would AirPods help counting?).
-/// Both are written in batches on a background queue, then sent to the phone, whose export labels them with the sets
-/// done meanwhile. The workout session keeps motion updates coming with the wrist down.
+/// motion at 50 Hz (`MotionRecordingFormat`), and, when AirPods are connected to this watch and it can read them,
+/// the head's motion too, in a second file (owner, 2026-12-03: would AirPods help counting?). Apple lists
+/// `CMHeadphoneMotionManager` for watchOS, but developers report it unavailable there, and AirPods playing from the
+/// iPhone aren't this watch's to read: expect no head file until a recording shows otherwise.
+/// Both are written in batches on a background queue (`MotionFileSink`), then sent to the phone, whose export labels
+/// them with the sets done meanwhile. The workout session keeps motion updates coming with the wrist down.
+///
+/// Every closure CoreMotion or the queue runs is built in a `nonisolated static` function: one written inside these
+/// main-actor methods would be main-actor-isolated, and Swift 6 stops the app when such a closure runs on another
+/// queue (the watch-link crashes of builds 10, 20 and 22).
 @MainActor
+@Observable
 final class MotionRecorder {
     private(set) var isRecording = false
-    private let manager = CMMotionManager()
-    private let headphones = CMHeadphoneMotionManager()
+    /// The wrist's samples written so far in this recording, and when the last batch landed (one every 5 s): what the
+    /// workout screen's motion mark reads (`MotionRecordingHealth`).
+    private(set) var samples = 0
+    private(set) var startedAt: Date?
+    private(set) var lastBatchAt: Date?
+
+    /// Whether the wrist's motion is really being written right now.
+    func health(at now: Date) -> MotionRecordingHealth {
+        MotionRecordingHealth.at(now, isRecording: isRecording, startedAt: startedAt, lastBatchAt: lastBatchAt)
+    }
+
+    @ObservationIgnored private let manager = CMMotionManager()
+    @ObservationIgnored private let headphones = CMHeadphoneMotionManager()
     /// Serial: both handlers and the closing run on it, so a sink is only ever touched there.
-    private let queue: OperationQueue = {
+    @ObservationIgnored private let queue: OperationQueue = {
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
         queue.qualityOfService = .utility
         queue.name = "fitnese.motion"
         return queue
     }()
-    private var sink: MotionFileSink?
-    private var headSink: MotionFileSink?
+    @ObservationIgnored private var sink: MotionFileSink?
+    @ObservationIgnored private var headSink: MotionFileSink?
+    /// The recording the progress on screen belongs to (a late batch of the one before is ignored).
+    @ObservationIgnored private var recordingId: UUID?
     private nonisolated static let log = Logger(subsystem: "com.rollins.gymrollins.watchkitapp", category: "motion")
 
     /// Recordings waiting to go to the phone (finished, or left over from a run that was stopped).
@@ -39,23 +60,29 @@ final class MotionRecorder {
         let header = MotionRecordingHeader(workoutId: workoutId, startedAt: startedAt, device: Self.deviceModel(),
                                            wrist: device.wristLocation == .left ? "left" : "right",
                                            crown: device.crownOrientation == .left ? "left" : "right")
-        guard let sink = Self.makeSink(header, clock: .sinceBoot) else { return }
+        guard let sink = Self.makeSink(header, onBatch: Self.progress(to: self, recording: header.recordingId)) else {
+            return
+        }
         self.sink = sink
+        recordingId = header.recordingId
+        samples = 0
+        self.startedAt = startedAt
+        lastBatchAt = nil
         isRecording = true
         manager.deviceMotionUpdateInterval = 1 / header.sampleRate
         manager.startDeviceMotionUpdates(to: queue, withHandler: Self.handler(for: sink))
-        // The head, when this watch can read AirPods (false before watchOS 11, and on a watch without the feature).
+        // The head, when this watch can read AirPods (see above: usually it can't).
         guard headphones.isDeviceMotionAvailable else { return }
         let headHeader = MotionRecordingHeader(workoutId: workoutId, startedAt: startedAt, device: Self.deviceModel(),
                                                source: MotionRecordingHeader.airPodsSource)
-        guard let headSink = Self.makeSink(headHeader, clock: .firstArrival) else { return }
+        guard let headSink = Self.makeSink(headHeader, onBatch: nil) else { return }
         self.headSink = headSink
         headphones.startDeviceMotionUpdates(to: queue, withHandler: Self.handler(for: headSink))
     }
 
     /// Stops and closes the files; `finished` runs (on the main actor) once the last batch is written. An AirPods
     /// file with nothing in it (none connected to this watch) is removed.
-    func stop(finished: @escaping @MainActor () -> Void) {
+    func stop(finished: @escaping @MainActor @Sendable () -> Void) {
         guard isRecording, let sink else { return }
         manager.stopDeviceMotionUpdates()
         let headSink = self.headSink
@@ -63,14 +90,8 @@ final class MotionRecorder {
         isRecording = false
         self.sink = nil
         self.headSink = nil
-        queue.addOperation {
-            sink.close()
-            if let headSink {
-                headSink.close()
-                if headSink.sampleCount == 0 { try? FileManager.default.removeItem(at: headSink.url) }
-            }
-            Task { @MainActor in finished() }
-        }
+        recordingId = nil
+        queue.addOperation(Self.closing(sink, head: headSink, finished: finished))
     }
 
     /// Finished recordings in the folder (not the ones being written).
@@ -83,28 +104,56 @@ final class MotionRecorder {
         }
     }
 
-    private static func makeSink(_ header: MotionRecordingHeader, clock: MotionFileSink.Clock) -> MotionFileSink? {
+    private func batchWritten(_ count: Int, recording: UUID) {
+        guard recording == recordingId else { return }
+        samples = count
+        lastBatchAt = Date()
+    }
+
+    private static func makeSink(_ header: MotionRecordingHeader,
+                                 onBatch: (@Sendable (Int) -> Void)?) -> MotionFileSink? {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             return try MotionFileSink(url: directory.appendingPathComponent(header.fileName), header: header,
-                                      clock: clock)
+                                      onBatch: onBatch)
         } catch {
             log.error("Motion file failed: \(error.localizedDescription, privacy: .public)")
             return nil
         }
     }
 
-    /// Built outside the main actor: CoreMotion calls it on `queue`. The watch's and the headphones' handlers have
-    /// the same shape.
+    /// CoreMotion calls it on `queue`. The watch's and the headphones' handlers have the same shape; where a sample
+    /// sits in the recording is worked out from its own timestamp (`MotionClock`).
     private nonisolated static func handler(for sink: MotionFileSink) -> @Sendable (CMDeviceMotion?, Error?) -> Void {
         { motion, _ in
             guard let motion else { return }
-            sink.append(time: motion.timestamp,
+            sink.append(timestamp: motion.timestamp,
                         acceleration: MotionVector(x: motion.userAcceleration.x, y: motion.userAcceleration.y,
                                                    z: motion.userAcceleration.z),
                         gravity: MotionVector(x: motion.gravity.x, y: motion.gravity.y, z: motion.gravity.z),
                         rotation: MotionVector(x: motion.rotationRate.x, y: motion.rotationRate.y,
                                                z: motion.rotationRate.z))
+        }
+    }
+
+    /// The sink calls it on `queue` after each batch; the count reaches the screen on the main actor.
+    private nonisolated static func progress(to recorder: MotionRecorder, recording: UUID) -> @Sendable (Int) -> Void {
+        { [weak recorder] count in
+            guard let recorder else { return }
+            Task { @MainActor in recorder.batchWritten(count, recording: recording) }
+        }
+    }
+
+    /// Runs on `queue` after the last sample's handler: writes what's left, closes, then tells the main actor.
+    private nonisolated static func closing(_ sink: MotionFileSink, head: MotionFileSink?,
+                                            finished: @escaping @MainActor @Sendable () -> Void) -> @Sendable () -> Void {
+        {
+            sink.close()
+            if let head {
+                head.close()
+                if head.sampleCount == 0 { try? FileManager.default.removeItem(at: head.url) }
+            }
+            Task { @MainActor in finished() }
         }
     }
 
@@ -114,73 +163,5 @@ final class MotionRecorder {
         return withUnsafeBytes(of: &info.machine) { raw in
             String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
         }
-    }
-}
-
-/// The open recording file. Used only on the recorder's serial queue after it's made, hence @unchecked Sendable.
-final class MotionFileSink: @unchecked Sendable {
-    /// What a sample's timestamp counts from.
-    enum Clock {
-        /// The watch's boot (its own CoreMotion samples).
-        case sinceBoot
-        /// The headphones' own clock: the first sample is placed when it arrives, the rest by their spacing.
-        case firstArrival
-    }
-
-    let url: URL
-    private(set) var sampleCount = 0
-    private let handle: FileHandle
-    private let startedAt: Date
-    private let clock: Clock
-    /// Added to a sample's timestamp to get seconds since the recording started.
-    private var offset: TimeInterval?
-    private var buffer: [MotionSample] = []
-    private var closed = false
-    /// 5 s of samples per write.
-    private static let batch = 250
-
-    init(url: URL, header: MotionRecordingHeader, clock: Clock) throws {
-        self.url = url
-        self.clock = clock
-        startedAt = header.startedAt
-        try MotionRecordingCodec.encode(header: header).write(to: url, options: .atomic)
-        handle = try FileHandle(forWritingTo: url)
-        try handle.seekToEnd()
-    }
-
-    func append(time timestamp: TimeInterval, acceleration: MotionVector, gravity: MotionVector,
-                rotation: MotionVector) {
-        guard !closed else { return }
-        let offset = self.offset ?? {
-            switch clock {
-            case .sinceBoot:
-                return Date(timeIntervalSinceNow: -ProcessInfo.processInfo.systemUptime).timeIntervalSince(startedAt)
-            case .firstArrival:
-                return Date().timeIntervalSince(startedAt) - timestamp
-            }
-        }()
-        self.offset = offset
-        let time = timestamp + offset
-        guard time <= MotionRecordingFormat.maxDuration else { return }
-        buffer.append(MotionSample(time: time, acceleration: acceleration, gravity: gravity, rotation: rotation))
-        sampleCount += 1
-        if buffer.count >= Self.batch { flush() }
-    }
-
-    func close() {
-        guard !closed else { return }
-        flush()
-        closed = true
-        try? handle.close()
-    }
-
-    private func flush() {
-        guard !buffer.isEmpty else { return }
-        do {
-            try handle.write(contentsOf: MotionRecordingCodec.encode(buffer))
-        } catch {
-            closed = true // disk full or file gone: keep what's written
-        }
-        buffer.removeAll(keepingCapacity: true)
     }
 }

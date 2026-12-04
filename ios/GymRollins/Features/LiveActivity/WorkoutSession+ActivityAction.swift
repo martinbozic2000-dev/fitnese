@@ -6,15 +6,18 @@ extension WorkoutSession {
     /// Returns false (and changes nothing) when the action no longer applies: another workout, a finished or abandoned
     /// session, a set that is no longer the next one, a non-reps exercise, no running rest, or an exercise that is no
     /// longer the one shown.
+    /// `loggedAt`: when a set was really logged, for a tap that arrives late (the Apple Watch's); nil means now.
     @discardableResult
-    func perform(_ action: WorkoutActivityAction, exercise: (String) -> Exercise?) -> Bool {
+    func perform(_ action: WorkoutActivityAction, exercise: (String) -> Exercise?, loggedAt: Date? = nil) -> Bool {
         guard action.workoutId == workout.id, workout.endedAt == nil, !isAbandoned else { return false }
         switch action {
         case .logPlannedSet(_, let entryId, let setId):
-            return logSet(entryId: entryId, setId: setId, exercise: exercise) { ($0.weight, $0.reps) }
+            return logSet(entryId: entryId, setId: setId, exercise: exercise, loggedAt: loggedAt) {
+                ($0.weight, $0.reps)
+            }
         case .logSet(_, let entryId, let setId, let weightKg, let weightLb, let reps):
             // Without a pound number the set keeps its own while the kg is unchanged (`PoundWeight.replacing`).
-            return logSet(entryId: entryId, setId: setId, exercise: exercise) { set in
+            return logSet(entryId: entryId, setId: setId, exercise: exercise, loggedAt: loggedAt) { set in
                 (weightLb.map { PoundWeight(kg: weightKg, lb: $0) } ?? PoundWeight.replacing(set.weight, kg: weightKg),
                  reps)
             }
@@ -43,7 +46,7 @@ extension WorkoutSession {
     /// Logs `setId` (still the entry's next set, reps-based) with `values(set)`. Lock screen and watch both offer Log set
     /// while resting (the app's rest bar doesn't): logging ends that rest, and `logNextSet` starts a new one unless this
     /// was the exercise's last set.
-    private func logSet(entryId: UUID, setId: UUID, exercise: (String) -> Exercise?,
+    private func logSet(entryId: UUID, setId: UUID, exercise: (String) -> Exercise?, loggedAt: Date?,
                         values: (WorkoutSet) -> (weight: PoundWeight, reps: Int)) -> Bool {
         guard let entry = entry(entryId), entry.sets.first(where: { !$0.done })?.id == setId,
               WorkoutActivityContent.canLogPlannedSet(entry, exercise: exercise(entry.exerciseId)),
@@ -51,7 +54,7 @@ extension WorkoutSession {
         select(entryId) // the activity keeps following the exercise it showed, even after a cold start
         if rest != nil { skipRest() }
         let (weight, reps) = values(set)
-        logNextSet(entryId: entryId, weight: weight, reps: reps, sec: set.sec)
+        logNextSet(entryId: entryId, weight: weight, reps: reps, sec: set.sec, loggedAt: loggedAt)
         return true
     }
 

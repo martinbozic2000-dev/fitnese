@@ -11,7 +11,8 @@ import WatchKit
 final class WatchAppModel {
     let workout: WatchWorkoutModel
     let recorder = WorkoutRecorder()
-    @ObservationIgnored private let motion = MotionRecorder()
+    /// Observable by itself: the workout screen's motion mark reads it.
+    let motion = MotionRecorder()
     @ObservationIgnored private let link: WatchConnectivityLink
     @ObservationIgnored private var hapticTask: Task<Void, Never>?
     @ObservationIgnored private var recheckTask: Task<Void, Never>?
@@ -31,7 +32,11 @@ final class WatchAppModel {
             self?.workout.requestState()
             self?.sendMotionRecordings() // left over from an earlier run
         }
-        link.onReachabilityChange = { [weak self] reachable in if reachable { self?.workout.requestState() } }
+        link.onReachabilityChange = { [weak self] reachable in
+            guard reachable else { return }
+            self?.workout.requestState()
+            self?.sendMotionRecordings() // one whose transfer failed, or that finished while the session wasn't up
+        }
         recorder.onRunningChange = { [weak self] running in self?.followSession(running) }
         link.activate()
     }
