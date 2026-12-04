@@ -159,8 +159,8 @@ import Testing
         let muscles = RoutineSummary.muscles(Self.routine()) { library[$0] }
         #expect(muscles.primary == [.shoulders, .biceps, .triceps])
         #expect(!muscles.secondary.contains(.chest))
-        // The helpers the library lists for the rear-delt row and the lateral raise stay: they are real.
-        #expect(muscles.secondary == [.forearms, .traps, .upperBack])
+        // Of the helpers only the forearms do enough over the whole routine to show (`RoutineSummary.helperShare`).
+        #expect(muscles.secondary == [.forearms])
     }
 
     @Test func recoveryCountsTheJMPressForTheTricepsToo() {

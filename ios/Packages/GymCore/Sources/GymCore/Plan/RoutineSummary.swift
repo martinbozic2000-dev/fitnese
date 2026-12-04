@@ -22,18 +22,32 @@ public enum RoutineSummary {
         return max(5, Int((minutes / 5).rounded()) * 5)
     }
 
-    /// Muscle groups the workout trains: primary for any exercise wins over secondary for another.
+    /// A helper muscle is shown when its work over the whole routine is at least this share of the most-worked
+    /// muscle's.
+    public static let helperShare = 0.3
+
+    /// Muscle groups the workout trains, read the way the recovery reads them (`MuscleInvolvement`: the exercise as
+    /// a movement, so a leg press is quads and a custom exercise has helpers too).
+    /// - primary: every muscle some exercise is for.
+    /// - secondary: a helper only when it does real work over the whole routine: its sets × weight add up to at
+    ///   least `helperShare` of the most-worked muscle's. Listing every helper of every exercise coloured the upper
+    ///   back and the chest on an arms-and-shoulders day, for two sets of rear-delt rows and a JM press (owner,
+    ///   2026-12-04).
     public static func muscles(_ routine: Routine,
                                exercise: (String) -> Exercise?) -> (primary: Set<MuscleGroup>, secondary: Set<MuscleGroup>) {
         var primary = Set<MuscleGroup>()
-        var secondary = Set<MuscleGroup>()
+        var load: [MuscleGroup: Double] = [:]
         for item in routine.exercises {
             guard let found = exercise(item.exerciseId) else { continue }
-            for part in MuscleTaxonomy.contributions(for: found) {
-                if part.isPrimary { primary.insert(part.group) } else { secondary.insert(part.group) }
+            let sets = Double(max(1, item.sets))
+            for part in MuscleInvolvement.of(found) {
+                load[part.group, default: 0] += sets * part.weight
+                if part.isPrimary { primary.insert(part.group) }
             }
         }
-        return (primary, secondary.subtracting(primary))
+        guard let top = load.values.max(), top > 0 else { return (primary, []) }
+        let helpers = load.filter { !primary.contains($0.key) && $0.value >= helperShare * top }.keys
+        return (primary, Set(helpers))
     }
 
     /// The equipment the exercises use, each once, in the order the exercises come; bodyweight left out.
