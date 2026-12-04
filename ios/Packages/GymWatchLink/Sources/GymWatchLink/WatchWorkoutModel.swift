@@ -21,7 +21,12 @@ public final class WatchWorkoutModel {
     public static let pendingTimeout: TimeInterval = 5
     public static let openPhoneNotice = "Odpri Fitnese na iPhonu"
 
+    /// A double tap (thumb and index finger pinched twice) may not log a set sooner than this after the one before.
+    public static let doubleTapGap: TimeInterval = 20
+
     public private(set) var state: WatchState?
+    /// When this watch last sent a Log set.
+    public private(set) var lastLogSentAt: Date?
     /// A one-line message for the user (e.g. the phone isn't reachable), nil when there's nothing to say.
     public private(set) var notice: String?
     /// Crown edits of the shown set, dropped when another set is shown.
@@ -58,7 +63,10 @@ public final class WatchWorkoutModel {
         if let state, newState.sentAt < state.sentAt { return false }
         state = newState
         if let entryId = newState.workout?.next?.entryId { lastEntryId = entryId }
-        if newState.workout == nil { lastEntryId = nil }
+        if newState.workout == nil {
+            lastEntryId = nil
+            lastLogSentAt = nil
+        }
         if let edit, edit.setId != newState.workout?.next?.setId { self.edit = nil }
         // Any answer from the phone ends the wait: the set was logged (another set is shown) or the tap didn't apply
         // (the phone sends its state back). A repeated tap is harmless — the phone ignores a set that isn't next.
@@ -101,7 +109,31 @@ public final class WatchWorkoutModel {
         guard let workout, let next, next.canLog, let weight, let reps, !isLogging else { return }
         let sent = send(.logSet(workoutId: workout.id, entryId: next.entryId, setId: next.setId, weight: weight,
                                 unit: next.grid.unit, reps: reps))
-        if sent { startPending(setId: next.setId) }
+        if sent {
+            lastLogSentAt = now()
+            startPending(setId: next.setId)
+        }
+    }
+
+    // MARK: Double tap
+
+    /// When a double tap may log the next set again; nil when nothing holds it back.
+    ///
+    /// The gesture logs a set without a look at the screen, and it can fire by accident (Apple: "some activities
+    /// might evoke the gesture when you don't mean to"). An accidental one during the rest would log the set that
+    /// hasn't been done yet, with its planned reps. So it is off while the rest counts down (hands are free then:
+    /// bottle, phone, pins) and for `doubleTapGap` after any set; it works once the rest is over or skipped, which
+    /// is when a set gets finished. A set finished before its rest ran out is confirmed with a tap.
+    public var doubleTapArmsAt: Date? {
+        let lastSet = [lastLogSentAt, workout?.rest?.startedAt].compactMap { $0 }.max()
+        return [lastSet?.addingTimeInterval(Self.doubleTapGap), workout?.rest?.endsAt].compactMap { $0 }.max()
+    }
+
+    /// Whether a double tap would log the next set now.
+    public func isDoubleTapArmed(at date: Date) -> Bool {
+        guard let next, next.canLog, !isLogging else { return false }
+        guard let armsAt = doubleTapArmsAt else { return true }
+        return date >= armsAt
     }
 
     public func addRest() {

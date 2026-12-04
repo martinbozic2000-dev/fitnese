@@ -152,6 +152,81 @@ final class FakeSender: WatchCommandSending {
         #expect(model.workout?.id == workoutId)
     }
 
+    // MARK: Double tap (thumb and index finger) logs the next set
+
+    @Test func aDoubleTapGestureIsOffWhileTheRestCountsDown() {
+        let model = makeModel()
+        let start = clock.now
+        // Nothing logged yet (the first set of the workout): it works straight away.
+        model.receive(state())
+        #expect(model.doubleTapArmsAt == nil)
+        #expect(model.isDoubleTapArmed(at: start))
+        // A set was logged and its 90 s rest runs: off until the rest is over.
+        model.receive(state(setId: UUID(), rest: WatchRest(startedAt: start, endsAt: start.addingTimeInterval(90)),
+                            sentAt: start.addingTimeInterval(1)))
+        #expect(model.doubleTapArmsAt == start.addingTimeInterval(90))
+        #expect(!model.isDoubleTapArmed(at: start.addingTimeInterval(30)))
+        #expect(!model.isDoubleTapArmed(at: start.addingTimeInterval(89)))
+        #expect(model.isDoubleTapArmed(at: start.addingTimeInterval(90)))
+        #expect(model.isDoubleTapArmed(at: start.addingTimeInterval(140))) // the rest runs on past its end
+    }
+
+    @Test func aLongerRestKeepsItOffLongerAndASkippedOneOnlyForTheGap() {
+        let model = makeModel()
+        let start = clock.now
+        let next = UUID()
+        model.receive(state(setId: next, rest: WatchRest(startedAt: start, endsAt: start.addingTimeInterval(120))))
+        #expect(!model.isDoubleTapArmed(at: start.addingTimeInterval(100)))
+        // "+30 s" on the watch or the phone.
+        model.receive(state(setId: next, rest: WatchRest(startedAt: start, endsAt: start.addingTimeInterval(150)),
+                            sentAt: start.addingTimeInterval(5)))
+        #expect(!model.isDoubleTapArmed(at: start.addingTimeInterval(130)))
+        #expect(model.isDoubleTapArmed(at: start.addingTimeInterval(150)))
+    }
+
+    @Test func withoutARestItWaitsOutTheGapAfterTheLastSet() {
+        let model = makeModel()
+        let start = clock.now
+        model.receive(state())
+        model.logSet() // a warm-up or drop set: no rest follows
+        clock.now = start.addingTimeInterval(1)
+        model.receive(state(setId: UUID()))
+        #expect(model.doubleTapArmsAt == start.addingTimeInterval(WatchWorkoutModel.doubleTapGap))
+        #expect(!model.isDoubleTapArmed(at: start.addingTimeInterval(19)))
+        #expect(model.isDoubleTapArmed(at: start.addingTimeInterval(20)))
+        // A rest that was skipped a few seconds in leaves only the gap too.
+        clock.now = start.addingTimeInterval(60)
+        model.logSet()
+        clock.now = start.addingTimeInterval(61)
+        model.receive(state(setId: UUID(), rest: WatchRest(startedAt: start.addingTimeInterval(60),
+                                                           endsAt: start.addingTimeInterval(180))))
+        model.receive(state(setId: UUID(), sentAt: start.addingTimeInterval(66)))
+        #expect(!model.isDoubleTapArmed(at: start.addingTimeInterval(70)))
+        #expect(model.isDoubleTapArmed(at: start.addingTimeInterval(80)))
+    }
+
+    @Test func itNeverLogsWhatTheWatchCantLogOrIsAlreadyLogging() {
+        let model = makeModel()
+        #expect(!model.isDoubleTapArmed(at: clock.now)) // no workout
+        model.receive(state(canLog: false)) // a timed set: logged on the phone
+        #expect(!model.isDoubleTapArmed(at: clock.now))
+        model.receive(state(sentAt: clock.now.addingTimeInterval(1)))
+        model.logSet()
+        #expect(!model.isDoubleTapArmed(at: clock.now.addingTimeInterval(60))) // the phone hasn't answered
+    }
+
+    @Test func aNewWorkoutStartsArmed() {
+        let model = makeModel()
+        model.receive(state())
+        model.logSet()
+        clock.now = clock.now.addingTimeInterval(5)
+        model.receive(WatchState(sentAt: clock.now, workout: nil, lastEnded: nil, today: nil, healthEnabled: true))
+        #expect(model.lastLogSentAt == nil)
+        clock.now = clock.now.addingTimeInterval(5)
+        model.receive(state(sentAt: clock.now))
+        #expect(model.isDoubleTapArmed(at: clock.now))
+    }
+
     @Test func restCountdownAndOneHapticPerRest() {
         let model = makeModel()
         let rest = WatchRest(startedAt: clock.now, endsAt: clock.now.addingTimeInterval(90))

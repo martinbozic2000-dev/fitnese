@@ -99,6 +99,14 @@ final class WatchAppModel {
         }
     }
 
+    /// Logs the next set and, when the tap was sent, answers with a tap on the wrist: a set confirmed by double tap
+    /// is confirmed without a look at the screen.
+    func logSetWithHaptic() {
+        let before = workout.lastLogSentAt
+        workout.logSet()
+        if workout.lastLogSentAt != before { WKInterfaceDevice.current().play(.success) }
+    }
+
     private func sendMotionRecordings() {
         for file in motion.pendingFiles() { link.send(motionFile: file) }
     }

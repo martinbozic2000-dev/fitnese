@@ -55,13 +55,15 @@ struct SetPageView: View {
             if let rows = workout.sets, !rows.isEmpty {
                 ForEach(rows) { row in
                     if row.id == workout.next?.setId, let next = workout.next {
-                        NextSetCard(next: next, label: row.label) { editing = EditedSet(id: next.setId) }
+                        NextSetCard(next: next, label: row.label, doubleTap: editing == nil) {
+                            editing = EditedSet(id: next.setId)
+                        }
                     } else {
                         SetRowView(row: row)
                     }
                 }
             } else if let next = workout.next {
-                NextSetCard(next: next, label: nil) { editing = EditedSet(id: next.setId) }
+                NextSetCard(next: next, label: nil, doubleTap: editing == nil) { editing = EditedSet(id: next.setId) }
             }
             Button { app.workout.addSet() } label: {
                 Label("Serija", systemImage: "plus")
@@ -143,11 +145,13 @@ struct SetRowView: View {
     }
 }
 
-/// The set to do: "» Serija 2", "8 × 25 kg" and ✓ (logs it as shown). A tap on the card opens the editor.
+/// The set to do: "» Serija 2", "8 × 25 kg" and ✓ (logs it as shown). A tap on the card opens the editor. ✓ is also
+/// the screen's double-tap action (`DoubleTapArming`), unless the editor is open over it (`doubleTap` false).
 struct NextSetCard: View {
     @Environment(WatchAppModel.self) private var app
     let next: WatchNextSet
     let label: String?
+    var doubleTap = true
     let onEdit: () -> Void
 
     var body: some View {
@@ -175,16 +179,19 @@ struct NextSetCard: View {
             .accessibilityLabel("\(title), \(detail)")
             .accessibilityHint("Odpri za spremembo ponovitev ali teže")
             if next.canLog {
-                Button { app.workout.logSet() } label: {
-                    Image(systemName: app.workout.isLogging ? "hourglass" : "checkmark")
-                        .font(.body.weight(.black))
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(Color.white.opacity(0.25)))
+                DoubleTapArming { armed in
+                    Button { app.logSetWithHaptic() } label: {
+                        Image(systemName: app.workout.isLogging ? "hourglass" : "checkmark")
+                            .font(.body.weight(.black))
+                            .foregroundStyle(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(Color.white.opacity(0.25)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(app.workout.isLogging)
+                    .accessibilityLabel("Potrdi serijo")
+                    .doubleTapAction(isEnabled: armed && doubleTap)
                 }
-                .buttonStyle(.plain)
-                .disabled(app.workout.isLogging)
-                .accessibilityLabel("Potrdi serijo")
             }
         }
         .padding(.horizontal, 10)
@@ -202,6 +209,34 @@ struct NextSetCard: View {
     }
 
     private var title: String { SetTitle.of(label: label, fallback: next.setLabel) }
+}
+
+/// Rebuilds its content when the double tap arms (`WatchWorkoutModel.doubleTapArmsAt`): the gesture is off while
+/// the rest counts down and comes on by itself when it is over, with nothing else on screen changing then.
+struct DoubleTapArming<Content: View>: View {
+    @Environment(WatchAppModel.self) private var app
+    @ViewBuilder let content: (Bool) -> Content
+
+    var body: some View {
+        // A second entry a moment later: the first can be delivered a hair before its own date.
+        let armsAt = app.workout.doubleTapArmsAt ?? .distantPast
+        TimelineView(.explicit([armsAt, armsAt.addingTimeInterval(1)])) { _ in
+            content(app.workout.isDoubleTapArmed(at: Date()))
+        }
+    }
+}
+
+extension View {
+    /// Makes this control what a double tap does on this screen (thumb and index finger pinched twice: Apple Watch
+    /// Series 9, Ultra 2 and later, on watchOS 11 or later). Older watches and systems ignore it.
+    @ViewBuilder
+    func doubleTapAction(isEnabled: Bool) -> some View {
+        if #available(watchOS 11.0, *) {
+            handGestureShortcut(.primaryAction, isEnabled: isEnabled)
+        } else {
+            self
+        }
+    }
 }
 
 enum SetTitle {
@@ -259,18 +294,21 @@ struct SetEditorSheet: View {
                 stepperRow(.reps, text: "\(app.workout.reps ?? next.reps)", unit: "PON.")
                 stepperRow(.weight, text: WatchFormat.weight(app.workout.weight ?? next.weight),
                            unit: next.grid.unit.rawValue.uppercased())
-                Button {
-                    app.workout.logSet()
-                    dismiss()
-                } label: {
-                    Text("Potrdi serijo")
-                        .font(.body.weight(.bold))
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(Capsule().fill(WatchTheme.confirm))
+                DoubleTapArming { armed in
+                    Button {
+                        app.logSetWithHaptic()
+                        dismiss()
+                    } label: {
+                        Text("Potrdi serijo")
+                            .font(.body.weight(.bold))
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .background(Capsule().fill(WatchTheme.confirm))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(app.workout.isLogging)
+                    .doubleTapAction(isEnabled: armed)
                 }
-                .buttonStyle(.plain)
-                .disabled(app.workout.isLogging)
                 .padding(.top, 2)
             }
             .focusable()
