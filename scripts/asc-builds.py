@@ -51,6 +51,21 @@ def main() -> int:
               f" | external {beta.get('externalBuildState')} | expired {a.get('expired')}"
               f" | encryption answered {a.get('usesNonExemptEncryption')} | min OS {a.get('minOsVersion')}")
 
+    # Uploads Apple did not turn into a build: its validation after the upload failed, and the reason is here (it is
+    # otherwise only e-mailed to the account holder).
+    uploads = asc.get(f"{API}/apps/{app_id}/buildUploads?limit={count}", jwt)
+    print("\n== Uploads (Apple's validation of each)")
+    for upload in sorted((uploads or {}).get("data", []),
+                         key=lambda u: u["attributes"].get("uploadedDate") or u["attributes"].get("createdDate") or "",
+                         reverse=True):
+        a = upload["attributes"]
+        state = a.get("state") or {}
+        print(f"upload {a.get('cfBundleVersion')} | app {a.get('cfBundleShortVersionString')} {a.get('platform')}"
+              f" | {a.get('uploadedDate') or a.get('createdDate')} | state {state.get('state')}")
+        for kind in ("errors", "warnings"):
+            for item in state.get(kind) or []:
+                print(f"    {kind[:-1]} {item.get('code')}: {str(item.get('description'))[:700]}")
+
     groups = asc.get(f"{API}/betaGroups?filter[app]={app_id}&limit=20"
                      "&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled", jwt)
     print("\n== Tester groups")
