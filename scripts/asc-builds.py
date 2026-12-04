@@ -28,7 +28,10 @@ def main() -> int:
         return 1
     app_id = apps["data"][0]["id"]
 
+    # Without the state filter the API lists only builds that finished processing: the ones still processing, failed
+    # or invalid, the very ones this is run to find, are left out.
     builds = asc.get(f"{API}/builds?filter[app]={app_id}&sort=-uploadedDate&limit={count}"
+                     "&filter[processingState]=PROCESSING,FAILED,INVALID,VALID"
                      "&fields[builds]=version,uploadedDate,processingState,expired,usesNonExemptEncryption,"
                      "minOsVersion,buildAudienceType,expirationDate"
                      "&include=buildBetaDetail,preReleaseVersion"
