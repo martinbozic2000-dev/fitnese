@@ -323,6 +323,46 @@ import Testing
         #expect(try repo.all().first { $0.id == ex.id }?.bilateral == false)
     }
 
+    /// The Motra import filed custom exercises by one keyword (owner, 2026-12-04: an arms day showed the chest).
+    @Test func customExercisesTheImportGuessedWrongAreCorrectedOnce() throws {
+        let repo = CustomExerciseRepository(context: container.mainContext, now: clock)
+        let jm = try repo.create(name: "Smith Machine JM Press", bodyPart: "chest", equipment: "smith machine",
+                                 target: "chest", mode: .reps, bilateral: false)
+        let curl = try repo.create(name: "Machine Single-Leg Leg / Hamstring Curl", bodyPart: "upper arms",
+                                   equipment: "leverage machine", target: "upper arms", mode: .reps, bilateral: false)
+        let row = try repo.create(name: "Machine Wide-Grip Row", bodyPart: "back", equipment: "leverage machine",
+                                  target: "back", mode: .reps, bilateral: false)
+        let picked = try repo.create(name: "Landmine JM Press", bodyPart: "shoulders", equipment: "barbell",
+                                     target: "shoulders", mode: .reps, bilateral: false)
+        let run = try repo.create(name: "Sled Push", bodyPart: "cardio", equipment: "body weight", target: "cardio",
+                                  mode: .cardio, bilateral: false)
+        // As if all of them had already reached the server.
+        let records = try container.mainContext.fetch(FetchDescriptor<CustomExerciseRecord>())
+        records.forEach { $0.dirty = false; $0.updatedAt = Date(timeIntervalSince1970: 1_780_000_000) }
+        try container.mainContext.save()
+
+        #expect(try repo.refineGuessedMuscles() == 2)
+        let all = Dictionary(uniqueKeysWithValues: try repo.all().map { ($0.id, $0) })
+        #expect(all[jm.id]?.bodyPart == "upper arms")
+        #expect(all[jm.id]?.target == "triceps")
+        #expect(all[curl.id]?.bodyPart == "upper legs")
+        #expect(all[curl.id]?.target == "hamstrings")
+        #expect(all[row.id]?.target == "back")
+        #expect(all[picked.id]?.bodyPart == "shoulders")
+        #expect(all[run.id]?.bodyPart == "cardio")
+        // Only the corrected ones are marked for the server, with the time of the change.
+        let after = Dictionary(uniqueKeysWithValues: try container.mainContext
+            .fetch(FetchDescriptor<CustomExerciseRecord>()).map { ($0.id, $0) })
+        #expect(after[jm.id]?.dirty == true)
+        #expect(after[jm.id]?.updatedAt == clock())
+        #expect(after[curl.id]?.dirty == true)
+        #expect(after[row.id]?.dirty == false)
+        #expect(after[picked.id]?.dirty == false)
+        #expect(after[run.id]?.dirty == false)
+        // Nothing left to do the next time the app starts.
+        #expect(try repo.refineGuessedMuscles() == 0)
+    }
+
     @Test func customExerciseRejectsEmptyName() throws {
         let repo = CustomExerciseRepository(context: container.mainContext, now: clock)
         #expect(throws: GymDataError.invalidInput("Name required")) {

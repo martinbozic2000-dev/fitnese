@@ -55,7 +55,9 @@ struct CustomExerciseView: View {
     private func save() {
         if let violation = DomainLimits.customExerciseNameViolation(name) { error = violation; return }
         do {
-            try env.customExercises.create(name: name, bodyPart: bodyPart, equipment: equipment, target: bodyPart,
+            // The form asks only for a body part; the name often says the muscle inside it ("… Curl" → biceps).
+            let target = mode == .cardio ? bodyPart : CustomExerciseTraits.target(for: name, bodyPart: bodyPart)
+            try env.customExercises.create(name: name, bodyPart: bodyPart, equipment: equipment, target: target,
                                            mode: mode, bilateral: bilateral)
             env.libraryChanged()
             dismiss()

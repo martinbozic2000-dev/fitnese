@@ -19,6 +19,29 @@ public final class CustomExerciseRepository {
                             isCustom: true, mode: ExerciseMode(rawValue: $0.modeRaw), bilateral: $0.bilateral) }
     }
 
+    /// Corrects custom exercises whose muscle is still the import's keyword guess (`CustomExerciseTraits.refined`):
+    /// "Smith Machine JM Press" from chest to triceps, a hamstring curl from upper arms to hamstrings. Marked changed
+    /// so the server gets them too. Safe to run at every launch: one it has corrected, or whose name says nothing
+    /// more, is left alone. Returns how many changed.
+    @discardableResult
+    public func refineGuessedMuscles() throws -> Int {
+        let records = try context.fetch(FetchDescriptor<CustomExerciseRecord>(predicate: #Predicate {
+            $0.deletedAt == nil
+        }))
+        var changed = 0
+        for record in records where ExerciseMode(rawValue: record.modeRaw) != .cardio {
+            guard let better = CustomExerciseTraits.refined(name: record.name, bodyPart: record.bodyPart,
+                                                            target: record.target) else { continue }
+            record.bodyPart = better.bodyPart
+            record.target = better.target
+            record.updatedAt = now()
+            record.dirty = true
+            changed += 1
+        }
+        if changed > 0 { try context.save() }
+        return changed
+    }
+
     @discardableResult
     public func create(name: String, bodyPart: String, equipment: String, target: String, mode: ExerciseMode,
                        bilateral: Bool) throws -> Exercise {

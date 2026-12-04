@@ -175,6 +175,14 @@ final class AppEnvironment {
         self.otherNames = otherNames
         self.bundledLibrary = try ExerciseLibrary.load(from: url, otherNames: otherNames?.searchNames ?? [:],
                                                        importNames: otherNames?.importNames ?? [:])
+        // Custom exercises the import filed under the wrong muscle (owner, 2026-12-04) are corrected before anything
+        // reads them; the change syncs like any other edit.
+        do {
+            let refined = try customExercises.refineGuessedMuscles()
+            if refined > 0 { Self.log.notice("Corrected the muscle of \(refined, privacy: .public) custom exercises") }
+        } catch {
+            Self.log.error("Refine custom exercises failed: \(error.localizedDescription, privacy: .public)")
+        }
         self.library = bundledLibrary.merging(custom: try customExercises.all())
         self.profile = try profiles.load()
         self.exercisePreferences = try exercisePrefs.all()

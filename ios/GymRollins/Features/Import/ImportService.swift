@@ -152,10 +152,12 @@ final class ImportService {
 
     private func createCustom(name: String, sets: [ImportedSet]) throws -> Exercise {
         let mode = ImportedExerciseTraits.mode(for: sets)
-        let bodyPart = mode == .cardio ? "cardio" : ImportedExerciseTraits.bodyPart(for: name)
+        let muscles = mode == .cardio ? CustomExerciseTraits.Muscles(bodyPart: "cardio", target: "cardio")
+            : ImportedExerciseTraits.muscles(for: name)
         return try customExercises.create(name: String(name.prefix(DomainLimits.customExerciseNameMax)),
-                                          bodyPart: bodyPart, equipment: ImportedExerciseTraits.equipment(for: name),
-                                          target: bodyPart, mode: mode, bilateral: false)
+                                          bodyPart: muscles.bodyPart,
+                                          equipment: ImportedExerciseTraits.equipment(for: name),
+                                          target: muscles.target, mode: mode, bilateral: false)
     }
 
     private static func sets(named name: String, in workouts: [ImportedWorkout]) -> [ImportedSet] {

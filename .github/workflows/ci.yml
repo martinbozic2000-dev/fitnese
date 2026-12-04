@@ -48,6 +48,10 @@ jobs:
       - name: GymWatchLink tests
         run: swift test --package-path ios/Packages/GymWatchLink
 
+      # The store's own tests (SwiftData, so macOS only). Just the repositories: the whole package takes far longer.
+      - name: GymData repository tests
+        run: swift test --package-path ios/Packages/GymData --filter RepositoryTests
+
   build:
     runs-on: macos-26
     timeout-minutes: 45
@@ -109,5 +113,6 @@ jobs:
             -only-testing:GymRollinsTests/WorkoutTextTests \
             -only-testing:GymRollinsTests/WatchCommandHandlerTests \
             -only-testing:GymRollinsTests/WatchSessionActionTests \
+            -only-testing:GymRollinsTests/ImportedExerciseTraitsTests \
             | tee "$RUNNER_TEMP/test.log" | grep -E "error:|✘|✔ Test run|Test run with|TEST (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log" || { tail -200 "$RUNNER_TEMP/test.log"; exit 1; }
