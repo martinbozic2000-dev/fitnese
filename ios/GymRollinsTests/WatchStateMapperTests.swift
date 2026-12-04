@@ -40,6 +40,16 @@ import Testing
         #expect(!w.hasPrevious && !w.hasNext)
     }
 
+    @Test func aRestThatRanOutIsStillSentSoTheWatchCountsTheOvertime() throws {
+        let s = Fixture.makeSession(clock)
+        s.logNextSet(entryId: s.workout.entries[0].id, weightKg: 60, reps: 8)
+        let rest = WatchRest(startedAt: clock.now, endsAt: clock.now.addingTimeInterval(120))
+        clock.now = clock.now.addingTimeInterval(200)
+        #expect(try #require(map(s)).rest == rest, "80 s past its end: still the same rest")
+        s.skipRest()
+        #expect(try #require(map(s)).rest == nil, "Skip ends it")
+    }
+
     @Test func theCrownGridIsThePhonesLoadIncrement() throws {
         let s = Fixture.makeSession(clock)
         let bench = try #require(map(s)?.next)

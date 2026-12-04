@@ -16,7 +16,10 @@ enum WatchStateMapper {
                                                           rest: session.rest, now: now, unit: profile.unit,
                                                           exercise: exercise) else { return nil }
         let next = nextSet(content, workout: workout, profile: profile, exercise: exercise)
-        let rest = content.restStartedAt.flatMap { start in content.restEndsAt.map { WatchRest(startedAt: start, endsAt: $0) } }
+        // The session's rest also once it has run out: the watch counts the overtime ("+0:20") until the next set or
+        // Skip, like the phone. (The Live Activity's content drops a finished rest; the watch must not, or its rest
+        // vanished at the first state sent after the end.)
+        let rest = session.rest.map { WatchRest(startedAt: $0.startedAt, endsAt: $0.endsAt) }
         let shown = content.entryId
         let shownIndex = shown.flatMap { id in workout.entries.firstIndex { $0.id == id } }
         let shownEntry = shownIndex.map { workout.entries[$0] }
