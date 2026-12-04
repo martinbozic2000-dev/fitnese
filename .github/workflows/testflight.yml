@@ -162,6 +162,14 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | tee "$RUNNER_TEMP/export.log"
 
+      # "Upload succeeded" only means the file is at Apple. Apple validates it afterwards and can still reject it,
+      # telling nobody but the account holder's inbox: wait for its verdict and fail the run on a rejection.
+      - name: Apple accepted the build
+        run: |
+          BUNDLE=$(grep -m1 "APP_BUNDLE_ID" ios/Config/Base.xcconfig | sed 's/.*= *//')
+          python3 scripts/asc-wait-upload.py "$KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$BUNDLE" \
+            "${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" 900
+
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@v5

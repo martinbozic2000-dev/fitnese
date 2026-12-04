@@ -77,6 +77,12 @@ targets:
           Fitnese uses your location to find gyms near you on Apple Maps. Fitnese doesn't store it.
         NSLocalNetworkUsageDescription: >-
           Fitnese syncs with a development server on your local network.
+        # The iPhone app reads no motion itself, but Apple requires this string here once the Apple Watch app inside
+        # it reads AirPods motion (CMHeadphoneMotionManager): without it every upload since build 21 was rejected
+        # after the upload (ITMS-90683) and never reached TestFlight.
+        NSMotionUsageDescription: >-
+          Fitnese records your wrist's motion on Apple Watch, and your head's when AirPods are connected, during a
+          workout so it can learn to count your reps.
         # The GymRollins API (Config/Base.xcconfig): sign-in, sync, photos and Claude's connector address.
         API_URL: $(API_URL)
         # bundle | storage (Config/Base.xcconfig): where GymRollins' own exercise photos come from.
