@@ -41,6 +41,8 @@ final class WatchSyncController {
     private let handler: WatchCommandHandler
     private var source: (@MainActor () -> Snapshot)?
     private var lastSent: WatchState?
+    private var trackScheduled = false
+    static let coalesceDelay: Duration = .milliseconds(100)
     private(set) var lastEnded: WatchEndedWorkout?
     /// The workout the watch was last told is running (persisted: a relaunch after the workout ended still reports it).
     private var running: UUID?
@@ -104,9 +106,22 @@ final class WatchSyncController {
     private func track() {
         guard let source else { return }
         let snapshot = withObservationTracking { source() } onChange: { [weak self] in
-            Task { @MainActor in self?.track() }
+            Task { @MainActor in self?.scheduleTrack() }
         }
         apply(snapshot)
+    }
+
+    /// A burst of changes (each keystroke of a typed weight, a logged set and its rest) builds and sends one state,
+    /// `coalesceDelay` after the first, instead of one per change: less work on the main thread while the phone is used.
+    private func scheduleTrack() {
+        guard !trackScheduled else { return }
+        trackScheduled = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.coalesceDelay)
+            guard let self else { return }
+            self.trackScheduled = false
+            self.track()
+        }
     }
 
     private func setRunning(_ id: UUID?) {

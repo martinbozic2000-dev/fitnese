@@ -261,12 +261,15 @@ public enum WatchAction: Codable, Sendable, Equatable {
     case healthRecorded(workoutId: UUID, averageHeartRate: Double?, maxHeartRate: Double?)
     /// Send the current state now.
     case requestState
+    /// The heart rate the watch measures now, for the phone's rest row (sent while the phone is reachable only).
+    case heartRate(workoutId: UUID, bpm: Int)
 
     public var workoutId: UUID? {
         switch self {
         case .logSet(let id, _, _, _, _, _), .extendRest(let id, _, _, _), .skipRest(let id, _, _),
              .showExercise(let id, _, _), .healthClaim(let id), .healthRecorded(let id, _, _),
-             .addSet(let id, _), .togglePause(let id), .finish(let id), .showEntry(let id, _):
+             .addSet(let id, _), .togglePause(let id), .finish(let id), .showEntry(let id, _),
+             .heartRate(let id, _):
             id
         case .startToday, .startRoutine, .requestState:
             nil

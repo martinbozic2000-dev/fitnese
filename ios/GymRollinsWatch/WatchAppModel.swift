@@ -38,6 +38,7 @@ final class WatchAppModel {
             self?.sendMotionRecordings() // one whose transfer failed, or that finished while the session wasn't up
         }
         recorder.onRunningChange = { [weak self] running in self?.followSession(running) }
+        recorder.onHeartRate = { [weak self] bpm in self?.workout.heartRateMeasured(bpm) }
         link.activate()
     }
 

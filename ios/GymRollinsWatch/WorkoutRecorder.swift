@@ -23,6 +23,8 @@ final class WorkoutRecorder: NSObject {
     private(set) var lastError: String?
     /// Told when a session starts (true) or ends (false), so the motion recording follows it.
     @ObservationIgnored var onRunningChange: ((Bool) -> Void)?
+    /// Each new heart rate reading (for the phone's rest row).
+    @ObservationIgnored var onHeartRate: ((Double) -> Void)?
 
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private var session: HKWorkoutSession?
@@ -193,7 +195,10 @@ final class WorkoutRecorder: NSObject {
         reset()
     }
 
-    fileprivate func setHeartRate(_ bpm: Double) { heartRate = bpm }
+    fileprivate func setHeartRate(_ bpm: Double) {
+        heartRate = bpm
+        onHeartRate?(bpm)
+    }
     fileprivate func setActiveCalories(_ kcal: Double) { activeCalories = kcal }
 
     // MARK: HealthKit calls (completion handlers, main actor)

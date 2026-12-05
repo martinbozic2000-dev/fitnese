@@ -73,6 +73,8 @@ final class AppEnvironment {
     /// Why the server refused a report or a block the user made, until the gym screen has shown it.
     var gymReportNotice: String?
     private(set) var session: WorkoutSession?
+    /// The heart rate the watch last sent for the running workout (the rest row shows it while it is fresh).
+    var liveHeartRate: LiveHeartRate?
     /// The proposal just applied from the review, for Today's "Undo" toast (cleared by undo or closing it).
     private(set) var lastApplied: (id: UUID, count: Int)?
     /// Whether onboarding (Welcome -> Today) has finished; `RootView` shows `OnboardingFlow` while false.
@@ -455,7 +457,9 @@ final class AppEnvironment {
             },
             saveWorkingRest: { [weak self] id, seconds, defaultSec in
                 self?.setWorkingRest(Int(seconds), exerciseId: id, defaultSec: Int(defaultSec))
-            })
+            },
+            // Typing a weight or reps saves once the keystrokes pause, not on every one (smooth typing).
+            typingSaveDelay: options.inMemory ? nil : .milliseconds(500))
         session.restEnabled = RestPreferences.restEnabled(defaults)
         if let seconds = ActiveRestDurationStore(defaults: defaults).load(workoutId: workoutId) {
             session.restSeconds = TimeInterval(seconds)

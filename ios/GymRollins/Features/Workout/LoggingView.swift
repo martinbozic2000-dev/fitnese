@@ -28,6 +28,9 @@ struct LoggingView: View {
     @State private var showHistory = false
     @State private var showPlates = false
     @State private var showSwap = false
+    @State private var showReorder = false
+    /// What the ··· menu picked that opens its own sheet, opened once the menu has closed.
+    @State private var optionsChoice: ExerciseOptionsSheet.Choice?
     @State private var detailExercise: String?
     @State private var confirmingNever: String?
     @State private var menuError: String?
@@ -54,6 +57,7 @@ struct LoggingView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             topBar
                             progressStrip
+                            restRow
                             if let menuError {
                                 Text(menuError).font(.footnote).foregroundStyle(Theme.destructive)
                             }
@@ -119,10 +123,13 @@ struct LoggingView: View {
                 SwapSheet(exerciseId: exerciseId, excluded: model.swapExcluded, onPick: swap)
             }
         }
-        .sheet(isPresented: $showOptions) {
+        .sheet(isPresented: $showOptions, onDismiss: openOptionsChoice) {
             if case .workout(let session, let entryId) = model {
-                ExerciseOptionsSheet(session: session, entryId: entryId)
+                ExerciseOptionsSheet(session: session, entryId: entryId) { optionsChoice = $0 }
             }
+        }
+        .sheet(isPresented: $showReorder) {
+            if case .workout(let session, _) = model { ReorderSheet(session: session) }
         }
         .navigationDestination(item: $detailExercise) { ExerciseDetailView(exerciseId: $0) }
         .exercisePreferenceConfirmation($confirmingNever, error: $menuError)
@@ -145,8 +152,8 @@ struct LoggingView: View {
         ZStack {
             HStack(spacing: 8) {
                 closeButton
-                optionsButton
                 Spacer()
+                optionsButton
                 finishButton
             }
             heroStatus
@@ -162,14 +169,10 @@ struct LoggingView: View {
                 focus = nil
                 finish()
             } label: {
-                Text("Končaj")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: Theme.minTapSize)
-                    .background(Theme.primaryFill, in: .capsule)
+                Image(systemName: "flag.checkered")
             }
-            .buttonStyle(.plain)
+            .glassCircle()
+            .accessibilityLabel("Končaj trening")
             .accessibilityIdentifier("logging.finish")
         }
     }
@@ -209,7 +212,7 @@ struct LoggingView: View {
                 howToButton(exerciseId)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(DisplayName.of(exercise?.name ?? exerciseId))
-                        .font(.title3.weight(.bold))
+                        .font(.headline)
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("logging.title")
@@ -247,8 +250,8 @@ struct LoggingView: View {
     /// Thumbnail of the exercise: opens its details (how to do it).
     private func howToButton(_ exerciseId: String) -> some View {
         Button { detailExercise = exerciseId } label: {
-            ExerciseThumbnail(exercise: exercise, size: 64, showsMuscles: false)
-                .clipShape(.rect(cornerRadius: 16))
+            ExerciseThumbnail(exercise: exercise, size: 44, showsMuscles: false)
+                .clipShape(.rect(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Kako izvesti vajo")
@@ -257,18 +260,23 @@ struct LoggingView: View {
 
     // MARK: Actions + hint
 
-    /// Add Set, then rest, plates, history and swap.
+    /// Add Set and history. In a workout that's all (a clean card): the rest is set by tapping a rest in the table,
+    /// and replace, plates and the order of the exercises are in ···. Today's plan keeps rest, plates and replace here.
     private var actionsRow: some View {
         HStack(spacing: 8) {
             addSetButton
-            iconButton("timer", label: "Odmor \(DurationFormatter.clock(model.restSeconds))",
-                       identifier: "logging.chip.rest") { showRestSettings = true }
-            iconButton("square.grid.3x3", label: "Kalkulator plošč", identifier: "logging.chip.plates") {
-                showPlates = true
+            if model.isPlan {
+                iconButton("timer", label: "Odmor \(DurationFormatter.clock(model.restSeconds))",
+                           identifier: "logging.chip.rest") { showRestSettings = true }
+                iconButton("square.grid.3x3", label: "Kalkulator plošč", identifier: "logging.chip.plates") {
+                    showPlates = true
+                }
             }
             iconButton("chart.bar", label: "Zgodovina", identifier: "logging.chip.history") { showHistory = true }
-            iconButton("arrow.left.arrow.right", label: "Zamenjaj vajo", identifier: "logging.chip.swap") {
-                showSwap = true
+            if model.isPlan {
+                iconButton("arrow.left.arrow.right", label: "Zamenjaj vajo", identifier: "logging.chip.swap") {
+                    showSwap = true
+                }
             }
         }
         .padding(.top, 2)
@@ -412,9 +420,9 @@ struct LoggingView: View {
             openEntry(entry.id)
         } label: {
             HStack(spacing: 12) {
-                ExerciseThumbnail(exercise: item, size: 52, showsMuscles: false)
-                    .clipShape(.rect(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 6) {
+                ExerciseThumbnail(exercise: item, size: 40, showsMuscles: false)
+                    .clipShape(.rect(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 4) {
                     Text(DisplayName.of(item?.name ?? entry.exerciseId))
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Theme.textPrimary)
@@ -438,11 +446,15 @@ struct LoggingView: View {
                         .foregroundStyle(Theme.success)
                 }
             }
-            .padding(12)
-            .background(Theme.card, in: .rect(cornerRadius: 20))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(Theme.card, in: .rect(cornerRadius: 16))
             .opacity(allDone ? 0.6 : 1)
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button { showReorder = true } label: { Label("Vrstni red vaj", systemImage: "arrow.up.arrow.down") }
+        }
         .accessibilityIdentifier("logging.other.\(entry.exerciseId)")
     }
 
@@ -457,6 +469,34 @@ struct LoggingView: View {
 // MARK: - Hero controls
 
 extension LoggingView {
+    /// The running rest and the watch's heart rate, under the progress strip, while a rest runs (and on past its end
+    /// until the next set): one row, always in view while training.
+    @ViewBuilder
+    private var restRow: some View {
+        if case .workout(let session, _) = model, session.rest != nil {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let now = env.now()
+                if let rest = session.runningRest(at: now) {
+                    RestBar(rest: rest, now: now,
+                            heartRate: env.liveHeartRate?.shown(for: session.workout.id, at: now))
+                }
+            }
+        }
+    }
+
+    /// Opens what the ··· menu picked, now that the menu is gone.
+    private func openOptionsChoice() {
+        guard let choice = optionsChoice else { return }
+        optionsChoice = nil
+        commitAll()
+        focus = nil
+        switch choice {
+        case .swap: showSwap = true
+        case .plates: showPlates = true
+        case .reorder: showReorder = true
+        }
+    }
+
     /// The workout clock; before the workout (plan mode) there is none, only "Edited" once the day's sets changed.
     @ViewBuilder
     private var heroStatus: some View {
@@ -572,8 +612,7 @@ extension LoggingView {
     private func bottomBar(_ sets: [WorkoutSet]) -> some View {
         switch model {
         case .workout(let session, let entryId):
-            WorkoutLogBar(session: session, entryId: entryId, sets: sets, commit: commitAll, finish: finish,
-                          open: openEntry)
+            WorkoutLogBar(session: session, entryId: entryId, sets: sets, finish: finish, open: openEntry)
         case .plan where canStart:
             PrimaryGlassButton(title: "Začni trening", identifier: "logging.startWorkout") {
                 commitAll()

@@ -33,6 +33,8 @@ final class WatchCommandHandler {
         var startRoutine: @MainActor (UUID) -> Bool = { _ in false }
         /// Finishes the running workout (done sets saved, undone dropped); false when it couldn't.
         var finish: @MainActor (UUID) -> Bool = { _ in false }
+        /// The watch's heart rate now, for the running workout.
+        var heartRate: @MainActor (UUID, Int) -> Void = { _, _ in }
     }
 
     static let ledgerKey = "watchCommandLedger"
@@ -54,7 +56,12 @@ final class WatchCommandHandler {
     func handle(_ command: WatchCommand) -> Outcome {
         guard !ledger.contains(command.id) else { return .duplicate }
         let outcome = apply(command.action, issuedAt: command.issuedAt)
-        if case .requestState = command.action {} else { remember(command.id) }
+        // Neither is an action to apply once: a state request, and the heart rate the watch sends every few seconds
+        // (remembering each would rewrite the ledger that often).
+        switch command.action {
+        case .requestState, .heartRate: break
+        default: remember(command.id)
+        }
         if outcome == .ignored {
             Self.log.notice("Watch command ignored: it no longer applies (\(String(describing: command.action), privacy: .public))")
         }
@@ -67,6 +74,11 @@ final class WatchCommandHandler {
         switch action {
         case .requestState:
             return .stateRequested
+        case .heartRate(let workoutId, let bpm):
+            guard let session = hooks.session(), session.workout.id == workoutId, session.workout.endedAt == nil,
+                  (25...250).contains(bpm) else { return .ignored }
+            hooks.heartRate(workoutId, bpm)
+            return .applied
         case .startToday:
             guard hooks.session() == nil else { return .ignored }
             return hooks.startToday() ? .applied : .ignored
@@ -139,7 +151,7 @@ final class WatchCommandHandler {
             return .showExercise(workoutId: workoutId, fromEntryId: fromEntryId,
                                  step: direction == .next ? .next : .previous)
         case .startToday, .startRoutine, .addSet, .togglePause, .finish, .healthClaim, .healthRecorded, .requestState,
-             .showEntry:
+             .showEntry, .heartRate:
             return nil
         }
     }
@@ -157,5 +169,20 @@ final class WatchCommandHandler {
         } catch {
             Self.log.error("Saving the watch ledger failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+}
+
+/// The watch's heart rate for a running workout, as it last arrived.
+struct LiveHeartRate: Equatable {
+    /// Older than this, it isn't shown (the watch stopped sending: out of reach, or its session ended).
+    static let freshFor: TimeInterval = 20
+
+    let workoutId: UUID
+    let bpm: Int
+    let at: Date
+
+    /// The bpm to show for `workoutId` at `now`, nil when stale or for another workout.
+    func shown(for workoutId: UUID, at now: Date) -> Int? {
+        workoutId == self.workoutId && now.timeIntervalSince(at) <= Self.freshFor ? bpm : nil
     }
 }

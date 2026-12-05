@@ -17,7 +17,7 @@ struct SetPageView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    if let rest = app.workout.runningRest { RestBanner(rest: rest) }
+                    RestBanner(rest: app.workout.runningRest)
                     if !app.recorder.status.isRunning && !app.recorder.isBusy { NotRecordingBanner() }
                     if let exercises = workout.exercises, !exercises.isEmpty {
                         ForEach(exercises) { exercise in
@@ -160,9 +160,9 @@ struct NextSetCard: View {
                 if next.canLog { onEdit() }
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Label(title, systemImage: "chevron.forward.2")
+                    Text(title)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(WatchTheme.accent)
                     Text(detail)
                         .font(.system(.title3, design: .rounded).monospacedDigit().weight(.bold))
                         .foregroundStyle(.white)
@@ -184,8 +184,8 @@ struct NextSetCard: View {
                         Image(systemName: app.workout.isLogging ? "hourglass" : "checkmark")
                             .font(.body.weight(.black))
                             .foregroundStyle(.white)
-                            .frame(width: 38, height: 38)
-                            .background(Circle().fill(Color.white.opacity(0.25)))
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(WatchTheme.primaryFill))
                     }
                     .buttonStyle(.plain)
                     .disabled(app.workout.isLogging)
@@ -196,7 +196,8 @@ struct NextSetCard: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 14).fill(WatchTheme.accent))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.14)))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(WatchTheme.accent.opacity(0.6), lineWidth: 1.5))
     }
 
     /// What ✓ would log: the reps and weight as they stand (changed in the editor or not).
@@ -390,38 +391,46 @@ struct SetEditorSheet: View {
     }
 }
 
-/// The phone's rest: countdown, +30 s, Preskoči.
+/// Always on top of the sets while training (owner, 2026-12-05): the rest left ("1:12"; past its end "+0:20" in
+/// amber, until the next set is logged) and the heart rate, in one row. No rest buttons. Before the first set (no rest
+/// yet) just the heart rate.
 struct RestBanner: View {
     @Environment(WatchAppModel.self) private var app
-    let rest: WatchRest
+    let rest: WatchRest?
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack {
+        HStack(spacing: 6) {
+            if let rest {
                 Text("Odmor").font(.footnote).foregroundStyle(.secondary)
-                Spacer()
-                // Counts down, then on past the end ("+0:20") until the next set or Skip.
+                // Counts down, then on past the end ("+0:20") until the next set.
                 TimelineView(.explicit([rest.endsAt])) { context in
                     if context.date < rest.endsAt {
                         Text(timerInterval: Date()...max(Date(), rest.endsAt), countsDown: true)
+                            .foregroundStyle(.white)
                     } else {
                         HStack(spacing: 0) {
                             Text("+")
                             Text(timerInterval: rest.endsAt...Date.distantFuture, countsDown: false)
                         }
+                        .foregroundStyle(WatchTheme.warmup)
                     }
                 }
-                .font(.system(.title2, design: .rounded).monospacedDigit().weight(.bold))
-                .foregroundStyle(WatchTheme.accent)
+                .font(.system(.title3, design: .rounded).monospacedDigit().weight(.bold))
+                .accessibilityLabel("Odmor")
             }
-            HStack {
-                Button("+30 s") { app.workout.addRest() }
-                Button("Preskoči") { app.workout.skipRest() }
+            Spacer(minLength: 0)
+            HStack(spacing: 3) {
+                Image(systemName: "heart.fill").font(.footnote)
+                Text(app.recorder.heartRate.map { "\(Int($0.rounded()))" } ?? "--")
+                    .font(.system(.title3, design: .rounded).monospacedDigit().weight(.semibold))
             }
-            .font(.footnote)
+            .foregroundStyle(WatchTheme.heartRate)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(app.recorder.heartRate.map { "Utrip \(Int($0.rounded()))" } ?? "Utrip ni znan")
         }
-        .padding(6)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(Color.white.opacity(0.1)))
     }
 }
 

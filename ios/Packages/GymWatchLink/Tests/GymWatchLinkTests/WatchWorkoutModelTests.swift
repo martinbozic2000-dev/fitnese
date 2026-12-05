@@ -50,6 +50,32 @@ final class FakeSender: WatchCommandSending {
         #expect(sender.sent.first?.reachableOnly == false) // queued when the phone isn't reachable
     }
 
+    @Test func heartRateGoesToThePhoneThrottledAndOnlyWhileInReach() {
+        let model = makeModel()
+        model.heartRateMeasured(120)
+        #expect(sender.sent.isEmpty, "no workout yet")
+        model.receive(state())
+        model.heartRateMeasured(120.4)
+        #expect(sender.actions == [.heartRate(workoutId: workoutId, bpm: 120)])
+        #expect(sender.sent.last?.reachableOnly == true)
+        clock.now = clock.now.addingTimeInterval(2)
+        model.heartRateMeasured(131)
+        #expect(sender.sent.count == 1, "within 5 s")
+        clock.now = clock.now.addingTimeInterval(4)
+        model.heartRateMeasured(131)
+        #expect(sender.actions.last == .heartRate(workoutId: workoutId, bpm: 131))
+        clock.now = clock.now.addingTimeInterval(6)
+        model.heartRateMeasured(131)
+        #expect(sender.sent.count == 2, "unchanged: not again before 15 s")
+        clock.now = clock.now.addingTimeInterval(10)
+        model.heartRateMeasured(131)
+        #expect(sender.sent.count == 3, "unchanged, but 16 s on: sent so the phone knows it's current")
+        sender.isReachable = false
+        clock.now = clock.now.addingTimeInterval(10)
+        model.heartRateMeasured(140)
+        #expect(sender.sent.count == 3, "out of reach: dropped, never queued")
+    }
+
     @Test func crownEditsAreLoggedAndResetForTheNextSet() throws {
         let model = makeModel()
         model.receive(state())

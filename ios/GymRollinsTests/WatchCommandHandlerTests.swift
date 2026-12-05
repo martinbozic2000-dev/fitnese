@@ -15,6 +15,7 @@ import Testing
         var starts = 0
         var claims: [UUID] = []
         var recorded: [UUID] = []
+        var heartRates: [Int] = []
     }
 
     let clock = Fixture.Clock()
@@ -33,7 +34,8 @@ import Testing
                 return true
             },
             acceptClaim: { recorder.claims.append($0) },
-            recorded: { recorder.recorded.append($0) }))
+            recorded: { recorder.recorded.append($0) },
+            heartRate: { _, bpm in recorder.heartRates.append(bpm) }))
     }
 
     private func command(_ action: WatchAction) -> WatchCommand {
@@ -45,6 +47,27 @@ import Testing
         let set = entry.sets.first { !$0.done }!
         return command(.logSet(workoutId: s.workout.id, entryId: entry.id, setId: set.id, weight: weight, unit: unit,
                                reps: reps))
+    }
+
+    @Test func theHeartRateReachesTheRunningWorkoutOnlyAndIsNeverLedgered() {
+        let s = Fixture.makeSession(clock)
+        recorder.session = s
+        let handler = makeHandler()
+        let reading = command(.heartRate(workoutId: s.workout.id, bpm: 128))
+        #expect(handler.handle(reading) == .applied)
+        #expect(handler.handle(reading) == .applied, "not remembered: the ledger isn't rewritten every few seconds")
+        #expect(handler.handle(command(.heartRate(workoutId: UUID(), bpm: 130))) == .ignored, "another workout")
+        #expect(handler.handle(command(.heartRate(workoutId: s.workout.id, bpm: 400))) == .ignored, "not a heart rate")
+        #expect(recorder.heartRates == [128, 128])
+    }
+
+    @Test func aLiveHeartRateIsShownWhileFreshAndForItsWorkoutOnly() {
+        let id = UUID()
+        let at = Date(timeIntervalSince1970: 1_000)
+        let reading = LiveHeartRate(workoutId: id, bpm: 131, at: at)
+        #expect(reading.shown(for: id, at: at.addingTimeInterval(20)) == 131)
+        #expect(reading.shown(for: id, at: at.addingTimeInterval(21)) == nil)
+        #expect(reading.shown(for: UUID(), at: at) == nil)
     }
 
     @Test func logSetConvertsTheWatchsUnitAndLogsThroughTheSession() {

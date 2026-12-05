@@ -154,4 +154,8 @@ enum WatchTheme {
     /// The green of "Potrdi serijo" (dark text on it).
     static let confirm = Color(red: 0.40, green: 0.84, blue: 0.36)
     static let warmup = Color(red: 0.96, green: 0.72, blue: 0.35)
+    /// A solid fill behind a white symbol (the phone's `Theme.primaryFill`).
+    static let primaryFill = Color(red: 0.76, green: 0.18, blue: 0.23)
+    /// Heart rate (the phone's `Theme.Metric.heartRate`).
+    static let heartRate = Color(red: 1.0, green: 0.41, blue: 0.38)
 }

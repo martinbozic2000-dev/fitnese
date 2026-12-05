@@ -47,6 +47,8 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             env.sync.setActive(phase == .active)
+            // A value typed a moment ago is written before the app can be suspended or killed.
+            if phase != .active { env.session?.saveTypedNow() }
             if phase == .active {
                 UserNotificationRestNotifier.clearDelivered()
                 Task { await env.syncHealth() }

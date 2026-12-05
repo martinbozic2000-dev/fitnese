@@ -168,6 +168,9 @@ extension AppEnvironment {
                 self?.healthRecordedByWatch($0) // plan 40: read what the watch measured
             },
             startRoutine: { [weak self] in self?.startRoutineFromWatch($0) ?? false },
-            finish: { [weak self] in self?.finishFromWatch($0) ?? false })
+            finish: { [weak self] in self?.finishFromWatch($0) ?? false },
+            heartRate: { [weak self] id, bpm in
+                self?.liveHeartRate = LiveHeartRate(workoutId: id, bpm: bpm, at: self?.now() ?? Date())
+            })
     }
 }

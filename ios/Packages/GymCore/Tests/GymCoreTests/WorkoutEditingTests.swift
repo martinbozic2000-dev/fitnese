@@ -25,6 +25,18 @@ import Testing
         #expect(edited.entries[1].gymListingId == nil)
     }
 
+    @Test func movingAnEntryKeepsItsSetsAndClampsTheIndex() {
+        let row = WorkoutEntry(exerciseId: "0861", sets: [WorkoutSet(weightKg: 55, reps: 10)])
+        let w = Workout(startedAt: Date(timeIntervalSince1970: 0), name: "Upper", entries: [bench, curl, row])
+        let ids = w.entries.map(\.id)
+        #expect(w.movingEntry(entryId: ids[2], to: 0).entries.map(\.id) == [ids[2], ids[0], ids[1]])
+        #expect(w.movingEntry(entryId: ids[0], to: 2).entries.map(\.id) == [ids[1], ids[2], ids[0]])
+        #expect(w.movingEntry(entryId: ids[0], to: 99).entries.map(\.id) == [ids[1], ids[2], ids[0]])
+        #expect(w.movingEntry(entryId: ids[1], to: -3).entries.map(\.id) == [ids[1], ids[0], ids[2]])
+        #expect(w.movingEntry(entryId: UUID(), to: 0) == w)
+        #expect(w.movingEntry(entryId: ids[0], to: 2).entries[2].sets == w.entries[0].sets)
+    }
+
     @Test func replacingAnExerciseDropsTheListingOfTheOldOne() {
         let linked = WorkoutEntry(exerciseId: "0025", sets: [s1], gymListingId: UUID())
         let w = Workout(startedAt: Date(timeIntervalSince1970: 0), name: "Push", entries: [linked], gymId: UUID())

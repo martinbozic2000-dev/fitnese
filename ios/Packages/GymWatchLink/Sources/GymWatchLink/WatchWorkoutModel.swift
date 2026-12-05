@@ -210,6 +210,26 @@ public final class WatchWorkoutModel {
         send(.healthClaim(workoutId: workoutId))
     }
 
+    /// The heart rate goes to the phone at most every `heartRateInterval` (an unchanged one every three), while a
+    /// workout runs and the phone is in reach (an old reading queued for later is worth nothing).
+    public static let heartRateInterval: TimeInterval = 5
+    @ObservationIgnored private var lastHeartRateSent: (bpm: Int, at: Date)?
+
+    /// The watch's heart rate now, for the phone's rest row.
+    public func heartRateMeasured(_ bpm: Double) {
+        guard let workoutId = workout?.id, bpm.isFinite else { return }
+        let rounded = Int(bpm.rounded())
+        let date = now()
+        if let last = lastHeartRateSent {
+            let age = date.timeIntervalSince(last.at)
+            // An unchanged reading is still re-sent now and then, so the phone knows it's current.
+            if age < Self.heartRateInterval || (last.bpm == rounded && age < Self.heartRateInterval * 3) { return }
+        }
+        if send(.heartRate(workoutId: workoutId, bpm: rounded), reachableOnly: true) {
+            lastHeartRateSent = (rounded, date)
+        }
+    }
+
     public func sendHealthRecorded(workoutId: UUID, averageHeartRate: Double?, maxHeartRate: Double?) {
         send(.healthRecorded(workoutId: workoutId, averageHeartRate: averageHeartRate, maxHeartRate: maxHeartRate))
     }

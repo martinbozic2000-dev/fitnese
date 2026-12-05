@@ -152,6 +152,16 @@ extension Workout {
         with(entries: entries.filter { $0.id != entryId })
     }
 
+    /// The workout with the entry moved so it ends up at `index` among the entries (clamped), its sets and everything
+    /// else unchanged. An unknown entry leaves the workout as it is.
+    public func movingEntry(entryId: UUID, to index: Int) -> Workout {
+        guard let from = entries.firstIndex(where: { $0.id == entryId }) else { return self }
+        var reordered = entries
+        let entry = reordered.remove(at: from)
+        reordered.insert(entry, at: min(max(index, 0), reordered.count))
+        return with(entries: reordered)
+    }
+
     public func replacingExercise(entryId: UUID, exerciseId: String) -> Workout {
         mappingEntry(entryId) { $0.with(exerciseId: exerciseId) }
     }

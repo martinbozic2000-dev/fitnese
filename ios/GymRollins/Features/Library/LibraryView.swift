@@ -28,7 +28,7 @@ struct LibraryView: View {
                 // the visible viewport. UI tests that need a deep row search/filter it into view
                 // (or scroll for it) instead of relying on it being eagerly present off-screen.
                 LazyVStack(alignment: .leading, spacing: 8) {
-                    filterBars(searched)
+                    ExerciseFilterBars(searched: searched, muscle: $muscle, gear: $gear)
                     if results.isEmpty && !query.isEmpty { emptyState }
                     if results.isEmpty && query.isEmpty {
                         Text("Ni vaj za ta izbor.").font(.subheadline).foregroundStyle(Theme.textSecondary)
@@ -106,54 +106,5 @@ struct LibraryView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
-    }
-
-    /// Two rows of chips: the muscle (its target, not secondary muscles) and the gear. Each row only offers what the
-    /// search and the other row leave something for, so biceps then lists just the gear there are biceps exercises
-    /// for. Tapping a chosen chip again clears it.
-    private func filterBars(_ searched: [Exercise]) -> some View {
-        let muscleCounts = ExerciseFilter.counts(ExerciseFilter.apply(searched, muscle: nil, gear: gear)).muscles
-        let gearCounts = ExerciseFilter.counts(ExerciseFilter.apply(searched, muscle: muscle, gear: nil)).gear
-        return VStack(alignment: .leading, spacing: 6) {
-            chipRow(label: "Mišica") {
-                chip(title: "Vse", id: "all", selected: muscle == nil) { muscle = nil }
-                ForEach(MuscleGroup.allCases.filter { muscleCounts[$0, default: 0] > 0 || $0 == muscle }) { group in
-                    chip(title: MuscleNameSl.of(group), id: group.rawValue, selected: muscle == group) {
-                        muscle = muscle == group ? nil : group
-                    }
-                }
-            }
-            chipRow(label: "Oprema") {
-                chip(title: "Vse", id: "gear.all", selected: gear == nil) { gear = nil }
-                ForEach(ExerciseGear.allCases.filter { gearCounts[$0, default: 0] > 0 || $0 == gear }) { kind in
-                    chip(title: kind.nameSl, id: "gear.\(kind.rawValue)", selected: gear == kind) {
-                        gear = gear == kind ? nil : kind
-                    }
-                }
-            }
-        }
-    }
-
-    private func chipRow<Chips: View>(label: String, @ViewBuilder chips: () -> Chips) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                .accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal, showsIndicators: false) {
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) { chips() }
-                }
-            }
-        }
-    }
-
-    private func chip(title: String, id: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.subheadline.weight(selected ? .bold : .semibold))
-                .foregroundStyle(selected ? Theme.background : Theme.textPrimary)
-        }
-        .buttonStyle(HitAreaButtonStyle())
-        .glassCapsule(tint: selected ? Theme.textPrimary : nil)
-        .accessibilityIdentifier("library.filter.\(id)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

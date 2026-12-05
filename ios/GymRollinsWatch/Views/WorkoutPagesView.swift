@@ -23,7 +23,8 @@ struct WorkoutPagesView: View {
     }
 }
 
-/// Dodaj serijo, Odmor (+30 s while resting), Končaj (asks first), Pavza / Nadaljuj.
+/// Dodaj serijo, Pavza / Nadaljuj, Končaj (asks first). No rest buttons (owner, 2026-12-05): a rest runs until the
+/// next set is logged.
 struct ControlsPageView: View {
     @Environment(WatchAppModel.self) private var app
     let workout: WatchWorkout
@@ -35,14 +36,13 @@ struct ControlsPageView: View {
             GridRow {
                 control("Dodaj serijo", icon: "plus", tint: WatchTheme.accent) { app.workout.addSet() }
                     .disabled(app.workout.shownEntryId == nil)
-                control("Odmor +30 s", icon: "timer", tint: .orange) { app.workout.addRest() }
-                    .disabled(app.workout.runningRest == nil)
-            }
-            GridRow {
-                control("Končaj", icon: "stop.fill", tint: .red) { confirmingFinish = true }
                 control(isPaused ? "Nadaljuj" : "Pavza", icon: isPaused ? "play.fill" : "pause.fill", tint: .yellow) {
                     app.workout.togglePause()
                 }
+            }
+            GridRow {
+                control("Končaj", icon: "stop.fill", tint: .red) { confirmingFinish = true }
+                    .gridCellColumns(2)
             }
         }
         .alert("Končaj trening?", isPresented: $confirmingFinish) {

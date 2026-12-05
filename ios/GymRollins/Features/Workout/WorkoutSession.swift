@@ -41,6 +41,11 @@ final class WorkoutSession: Identifiable {
     private let workingRest: (String, TimeInterval) -> TimeInterval
     /// Exercise id, seconds and workout default: keeps the exercise's rest for every workout.
     private let saveWorkingRest: (String, TimeInterval, TimeInterval) -> Void
+    /// Typed values (`update`) are saved this long after the last keystroke, not on every one: a save writes the whole
+    /// workout to the store on the main thread, which made typing stutter. Nil saves at once (tests). Anything else
+    /// (a logged set, a structural edit, finishing) saves at once and takes a waiting typed save with it.
+    private let typingSaveDelay: Duration?
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
     private static let log = Logger(subsystem: "com.rollins.gymrollins", category: "session")
 
     init(workout: Workout, clock: WorkoutClock, restSeconds: TimeInterval, warmupRestSeconds: TimeInterval,
@@ -50,7 +55,8 @@ final class WorkoutSession: Identifiable {
          saveFinished: @escaping (Workout, [PersonalRecord]) throws -> Void, discard: @escaping () throws -> Void,
          rest: RestTimer? = nil, persistRest: @escaping (RestTimer?) -> Void = { _ in },
          workingRest: @escaping (String, TimeInterval) -> TimeInterval = { $1 },
-         saveWorkingRest: @escaping (String, TimeInterval, TimeInterval) -> Void = { _, _, _ in }) {
+         saveWorkingRest: @escaping (String, TimeInterval, TimeInterval) -> Void = { _, _, _ in },
+         typingSaveDelay: Duration? = nil) {
         self.workout = workout
         self.clock = clock
         self.restSeconds = restSeconds
@@ -64,6 +70,7 @@ final class WorkoutSession: Identifiable {
         self.persistRest = persistRest
         self.workingRest = workingRest
         self.saveWorkingRest = saveWorkingRest
+        self.typingSaveDelay = typingSaveDelay
         self.rest = rest
         self.currentEntryId = workout.entriesWithUndoneSets.first?.id ?? workout.entries.first?.id
     }
@@ -92,7 +99,7 @@ final class WorkoutSession: Identifiable {
     func update(entryId: UUID, setId: UUID, _ transform: (WorkoutSet) -> WorkoutSet) {
         let updated = workout.updatingSet(entryId: entryId, setId: setId, transform)
         guard updated != workout else { return }
-        apply(updated)
+        apply(updated, typed: true)
     }
 
     /// Updates several sets of one entry as one change (one save), each by its own transform (`SetEdit.changes`).
@@ -102,7 +109,7 @@ final class WorkoutSession: Identifiable {
             w.updatingSet(entryId: entryId, setId: change.key, change.value)
         }
         guard updated != workout else { return }
-        apply(updated)
+        apply(updated, typed: true)
     }
 
     /// Completes the next undone set of `entryId` with the given values and starts the rest before the next set
@@ -246,6 +253,14 @@ final class WorkoutSession: Identifiable {
         if currentEntryId == nil { currentEntryId = workout.entries.first?.id }
     }
 
+    /// Moves the whole exercise (all its sets) so it is the `index`-th of the workout: an exercise can be done earlier
+    /// or later than planned.
+    func moveEntry(_ entryId: UUID, to index: Int) {
+        let moved = workout.movingEntry(entryId: entryId, to: index)
+        guard moved != workout else { return }
+        apply(moved)
+    }
+
     func removeEntry(_ entryId: UUID) {
         apply(workout.removingEntry(entryId: entryId))
         if currentEntryId == entryId { currentEntryId = workout.entriesWithUndoneSets.first?.id ?? workout.entries.first?.id }
@@ -301,6 +316,7 @@ final class WorkoutSession: Identifiable {
 
     private func finishOrThrow(discardingUndone: Bool, end: Date) throws -> WorkoutSummary {
         guard !isAbandoned else { throw CocoaError(.userCancelled) }
+        cancelPendingSave() // the finished workout is written below; a late typed save must not reopen it
         let finished = workout.with(endedAt: nil, pausedSeconds: clock.pausedSeconds(endingAt: end))
             .finished(at: end, discardingUndone: discardingUndone)
         let bests = try Dictionary(uniqueKeysWithValues: Set(finished.entries.map(\.exerciseId)).compactMap { id in
@@ -319,6 +335,7 @@ final class WorkoutSession: Identifiable {
     @discardableResult
     func discardWorkout() -> Bool {
         guard !isAbandoned else { return true }
+        cancelPendingSave()
         do {
             try discard()
             notifier.cancel()
@@ -333,6 +350,7 @@ final class WorkoutSession: Identifiable {
     /// The local data was wiped (sign-out, account switch or deletion): cancels the rest notification and makes
     /// every later edit, finish or discard a no-op, so this workout can't be written back.
     func abandon() {
+        cancelPendingSave()
         isAbandoned = true
         notifier.cancel()
         rest = nil
@@ -340,12 +358,36 @@ final class WorkoutSession: Identifiable {
 
     // MARK: Private
 
-    private func apply(_ new: Workout) {
+    /// `typed`: a value typed in a box, saved after `typingSaveDelay` (`saveSoon`).
+    private func apply(_ new: Workout, typed: Bool = false) {
         workout = new
+        if typed { saveSoon() } else { save() }
+    }
+
+    /// Saves after `typingSaveDelay`, once the keystrokes stop; at once without a delay.
+    private func saveSoon() {
+        guard let delay = typingSaveDelay else { return save() }
+        pendingSave?.cancel()
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.save()
+        }
+    }
+
+    /// Writes a typed value still waiting for its save now (the app goes to the background).
+    func saveTypedNow() {
+        guard pendingSave != nil else { return }
         save()
     }
 
+    private func cancelPendingSave() {
+        pendingSave?.cancel()
+        pendingSave = nil
+    }
+
     private func save() {
+        cancelPendingSave()
         guard !isAbandoned else { return }
         do { try persist(workout, clock); lastError = nil }
         catch { report("Couldn't save your last change. Keep going; we'll retry.", error) }
