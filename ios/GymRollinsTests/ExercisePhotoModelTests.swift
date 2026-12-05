@@ -124,7 +124,9 @@ private struct FixedProvider: ExerciseMediaProvider {
 
     @Test func realServicePrefersOwnMediaThenFreeExerciseDB() throws {
         let service = ExerciseMediaService.make(options: LaunchOptions(arguments: []))
-        #expect(service.provider.media(for: bench)?.source == .freeExerciseDB)
+        // 0025 has a bundled own photo since 2026-12-05; 0001 still only has the free-exercise-db one.
+        let free = Exercise(id: "0001", name: "3/4 sit-up", bodyPart: "waist", equipment: "body weight", target: "abs")
+        #expect(service.provider.media(for: free)?.source == .freeExerciseDB)
         let own = Exercise(id: "0025", name: "x", bodyPart: "chest", equipment: "barbell", target: "pectorals",
                            image: "https://media.example.com/0025.jpg")
         #expect(service.provider.media(for: own)?.source == .own)

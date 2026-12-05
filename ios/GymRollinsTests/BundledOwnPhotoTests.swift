@@ -62,7 +62,7 @@ import UIKit
     @Test func realServiceShowsOwnPhotosBeforeFreeExerciseDB() throws {
         let service = ExerciseMediaService.make(options: LaunchOptions(arguments: []))
         #expect(service.provider.media(for: exercise("0453"))?.source == .own)
-        #expect(service.provider.media(for: exercise("0025"))?.source == .freeExerciseDB)
+        #expect(service.provider.media(for: exercise("0001"))?.source == .freeExerciseDB)
     }
 
     @Test func storeLoadsBundledPhotoWithoutNetwork() async throws {
