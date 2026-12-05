@@ -29,7 +29,8 @@ extension AppEnvironment {
             let snapshot = InsightsSnapshot.make(recent: try workouts.finished(since: since),
                                                  startDates: try workouts.finishedStartDates() + countedActivityStarts(),
                                                  targets: try muscleTargets.all(), profile: profile, library: library,
-                                                 now: time, calendar: calendar)
+                                                 now: time, calendar: calendar,
+                                                 outside: resolvedActivities().shown.filter { $0.endedAt >= since })
             if let key { insightsMemo.snapshot = (key, snapshot) }
             return snapshot
         } catch {

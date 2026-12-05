@@ -97,18 +97,25 @@ public enum RecoveryModel {
     }
 
     /// Every `MuscleGroup` in declaration order. `workouts` should be finished workouts; ones after `now` are ignored.
-    public static func compute(workouts: [Workout], exercise: (String) -> Exercise?, now: Date) -> [MuscleRecovery] {
+    /// `outside`: the workouts other apps recorded (football, runs, rides), as `OutsideMuscleLoad` costs them; they
+    /// tire and recover the muscles the same way a session in the gym does.
+    public static func compute(workouts: [Workout], exercise: (String) -> Exercise?, now: Date,
+                               outside: [OutsideLoad] = []) -> [MuscleRecovery] {
         var freshness: [MuscleGroup: Double] = [:]
         var lastTrained: [MuscleGroup: Date] = [:]
         var recoveredAt: [MuscleGroup: Date] = [:]
-        for workout in workouts {
-            let at = workout.endedAt ?? workout.startedAt
+        let sessions = workouts.map { workout in
+            (at: workout.endedAt ?? workout.startedAt,
+             loads: MuscleLoads.of(workout, exercise: exercise).mapValues(\.load))
+        } + outside.map { (at: $0.at, loads: $0.loads) }
+        for session in sessions {
+            let at = session.at
             guard at <= now else { continue }
             let elapsedHours = now.timeIntervalSince(at) / 3_600
-            for (group, load) in MuscleLoads.of(workout, exercise: exercise) where load.load > 0 {
+            for (group, load) in session.loads where load > 0 {
                 lastTrained[group] = max(lastTrained[group] ?? .distantPast, at)
-                let hours = recoveryHours(load: load.load, group: group)
-                let left = remaining(sessionFatigue(load: load.load), elapsedHours: elapsedHours, hours: hours)
+                let hours = recoveryHours(load: load, group: group)
+                let left = remaining(sessionFatigue(load: load), elapsedHours: elapsedHours, hours: hours)
                 guard left > 0 else { continue }
                 freshness[group, default: 1] *= 1 - left
                 recoveredAt[group] = max(recoveredAt[group] ?? .distantPast, at.addingTimeInterval(hours * 3_600))

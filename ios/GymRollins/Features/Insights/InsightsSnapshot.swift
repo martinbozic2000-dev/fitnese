@@ -17,10 +17,14 @@ struct InsightsSnapshot: Equatable {
     let rotation: Set<MuscleGroup>
     let timeZone: TimeZone
 
+    /// `outside`: workouts other apps recorded (football, runs, rides), which tire the muscles they work
+    /// (`OutsideMuscleLoad`).
     static func make(recent: [Workout], startDates: [Date], targets: [MuscleGroup: SetTargetRange], profile: Profile,
-                     library: ExerciseLibrary, now: Date, calendar: Calendar) -> InsightsSnapshot {
+                     library: ExerciseLibrary, now: Date, calendar: Calendar,
+                     outside: [HealthActivity] = []) -> InsightsSnapshot {
         let lookup: (String) -> Exercise? = { library.exercise($0) }
-        let recovery = RecoveryModel.compute(workouts: recent, exercise: lookup, now: now)
+        let recovery = RecoveryModel.compute(workouts: recent, exercise: lookup, now: now,
+                                             outside: OutsideMuscleLoad.recoveryInputs(outside))
         let limited = LimitedMuscles.from(limits: profile.limits)
         let week = TrainingWeek.interval(containing: now, calendar: calendar)
         let counts = WeeklySets.count(workouts: recent, exercise: lookup, week: week)

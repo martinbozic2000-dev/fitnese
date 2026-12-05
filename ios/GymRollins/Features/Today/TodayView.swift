@@ -343,6 +343,7 @@ struct TodayView: View {
         if let pendingProposal { proposalChip(pendingProposal) }
         SyncStatusBanner()
         RecoveryCard(identifier: "today.recovery")
+        TodayOutsideWorkouts()
         TodayActivitySection(days: activityDays)
     }
 
