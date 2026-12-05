@@ -14,6 +14,7 @@ struct RoutineDetailView: View {
     @State private var volumes: [VolumePoint] = []
     @State private var editing = false
     @State private var error: String?
+    @State private var detail: ExerciseDetailLink?
 
     struct VolumePoint: Identifiable {
         let date: Date
@@ -52,6 +53,7 @@ struct RoutineDetailView: View {
             }
         }
         .sheet(isPresented: $editing, onDismiss: reload) { RoutineEditView(routine: routine) }
+        .exerciseDetailSheet($detail)
         .task(id: env.planRevision) { reload() }
     }
 
@@ -163,13 +165,21 @@ struct RoutineDetailView: View {
         let mode = SetFieldFormat.mode(exercise: exercise, sets: entry.sets)
         let ordinals = SetOrdinal.ordinals(for: entry.sets)
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                ExerciseThumbnail(exercise: exercise, size: 44, showsMuscles: false)
-                    .clipShape(.rect(cornerRadius: 12))
-                Text(DisplayName.of(exercise?.name ?? entry.exerciseId))
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
+            // A tap on the exercise opens its page with the muscles it works.
+            Button { detail = ExerciseDetailLink(id: entry.exerciseId) } label: {
+                HStack(spacing: 12) {
+                    ExerciseThumbnail(exercise: exercise, size: 44, showsMuscles: false)
+                        .clipShape(.rect(cornerRadius: 12))
+                    Text(DisplayName.of(exercise?.name ?? entry.exerciseId))
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
+                }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("routine.exercise.open.\(entry.exerciseId)")
             HStack {
                 Text("Serija").frame(width: 52, alignment: .leading)
                 ForEach(SetFieldFormat.fields(for: mode, setId: UUID()), id: \.self) { field in

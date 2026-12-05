@@ -144,7 +144,7 @@ struct ExerciseThumbnail: View {
     static let minSizeForMuscles: CGFloat = 44
 
     private var muscleLayout: MuscleBadgeLayout? {
-        exercise.flatMap { MuscleBadgeLayout(contributions: MuscleTaxonomy.contributions(for: $0)) }
+        exercise.flatMap { MuscleBadgeLayout(contributions: MuscleInvolvement.of($0)) }
     }
 }
 

@@ -115,5 +115,7 @@ jobs:
             -only-testing:GymRollinsTests/WatchSessionActionTests \
             -only-testing:GymRollinsTests/WatchStateMapperTests \
             -only-testing:GymRollinsTests/ImportedExerciseTraitsTests \
+            -only-testing:GymRollinsTests/ExerciseMuscleMapTests \
+            -only-testing:GymRollinsTests/BundledOwnPhotoTests \
             | tee "$RUNNER_TEMP/test.log" | grep -E "error:|✘|✔ Test run|Test run with|TEST (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log" || { tail -200 "$RUNNER_TEMP/test.log"; exit 1; }

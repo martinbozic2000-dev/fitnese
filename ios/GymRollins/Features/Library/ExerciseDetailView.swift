@@ -1,10 +1,19 @@
 import GymCore
 import SwiftUI
 
+/// An exercise's page: photo, name, and Mišice (body map and every worked muscle with its share), Navodila and
+/// Oprema. Opens on Mišice; the how-to buttons open it on Navodila.
 struct ExerciseDetailView: View {
+    enum Tab: Int, Hashable { case instructions, muscles, equipment }
+
     @Environment(AppEnvironment.self) private var env
     let exerciseId: String
-    @State private var tab = 0
+    @State private var tab: Tab
+
+    init(exerciseId: String, initialTab: Tab = .muscles) {
+        self.exerciseId = exerciseId
+        _tab = State(initialValue: initialTab)
+    }
     @State private var confirmingNever: String?
     @State private var error: String?
 
@@ -21,10 +30,10 @@ struct ExerciseDetailView: View {
                     Text(DisplayName.of(ex.name)).font(Theme.display(34))
                         .accessibilityIdentifier("detail.title")
                     if let error { Text(error).foregroundStyle(Theme.destructive) }
-                    Picker("Section", selection: $tab) {
-                        Text("Instructions").tag(0)
-                        Text("Muscles").tag(1)
-                        Text("Equipment").tag(2)
+                    Picker("Razdelek", selection: $tab) {
+                        Text("Mišice").tag(Tab.muscles)
+                        Text("Navodila").tag(Tab.instructions)
+                        Text("Oprema").tag(Tab.equipment)
                     }
                     .pickerStyle(.segmented)
                     content(ex)
@@ -61,10 +70,10 @@ struct ExerciseDetailView: View {
     @ViewBuilder
     private func content(_ ex: Exercise) -> some View {
         switch tab {
-        case 0:
-            SectionLabel(text: "Instructions")
+        case .instructions:
+            SectionLabel(text: "Navodila")
             if ex.instructions.isEmpty {
-                Text("No instructions for this exercise yet.").foregroundStyle(Theme.textSecondary)
+                Text("Za to vajo še ni navodil.").foregroundStyle(Theme.textSecondary)
             }
             ForEach(Array(ex.instructions.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .top, spacing: 10) {
@@ -75,18 +84,13 @@ struct ExerciseDetailView: View {
             if let names = env.otherNames?.entry(for: ex.id) {
                 OtherNamesCard(entry: names)
             }
-        case 1:
-            ExerciseMuscleMap(exercise: ex)
-            SolidCard {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Target: \(DisplayName.of(ex.target))").font(.headline)
-                    if !ex.secondary.isEmpty {
-                        Text("Secondary: \(ex.secondary.map(DisplayName.of).joined(separator: ", "))")
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                }
+        case .muscles:
+            if MuscleInvolvement.of(ex).isEmpty {
+                Text("Ta vaja ne obremeni nobene mišične skupine.").foregroundStyle(Theme.textSecondary)
+            } else {
+                ExerciseMuscleMap(exercise: ex)
             }
-        default:
+        case .equipment:
             SolidCard { Text(DisplayName.of(ex.equipment)).font(.headline) }
         }
     }

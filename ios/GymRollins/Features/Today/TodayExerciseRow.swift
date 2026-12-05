@@ -54,7 +54,7 @@ struct TodayExerciseMenuItems: View {
     let onDelete: () -> Void
 
     var body: some View {
-        Button("Video & Instructions", systemImage: "play.rectangle", action: onDetails)
+        Button("Mišice in navodila", systemImage: "figure.strengthtraining.traditional", action: onDetails)
         Button("Exercise History", systemImage: "calendar", action: onHistory)
         Button("Replace", systemImage: "arrow.left.arrow.right", action: onReplace)
         if isEdited {

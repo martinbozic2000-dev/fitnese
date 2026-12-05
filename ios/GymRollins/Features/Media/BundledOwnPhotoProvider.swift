@@ -28,12 +28,22 @@ struct BundledOwnPhotoProvider: ExerciseMediaProvider {
         photos[exercise.id].map { ExerciseMedia(photos: $0, animation: nil, source: .own) }
     }
 
-    /// `own-0453-1.jpg` -> ("0453", 1).
+    /// `own-0453-1.jpg` -> ("0453", 1); a custom exercise's `own-custom-<uuid>-0.jpg` -> ("custom-<uuid>", 0), so
+    /// the owner's own exercises (pendulum squat, JM press, …) get photos too.
     static func parse(_ name: String) -> (id: String, frame: Int)? {
         guard name.hasPrefix(prefix), name.hasSuffix(".jpg") else { return nil }
-        let parts = name.dropFirst(prefix.count).dropLast(4).split(separator: "-", omittingEmptySubsequences: false)
-        guard parts.count == 2, let id = parts.first, !id.isEmpty, id.allSatisfy(\.isNumber),
-              let frame = Int(parts[1]), frame >= 0 else { return nil }
-        return (String(id), frame)
+        let stem = name.dropFirst(prefix.count).dropLast(4)
+        guard let dash = stem.lastIndex(of: "-") else { return nil }
+        let id = String(stem[..<dash])
+        guard let frame = Int(stem[stem.index(after: dash)...]), frame >= 0, isExerciseId(id) else { return nil }
+        return (id, frame)
+    }
+
+    /// A library id ("0453") or a custom exercise's ("custom-" + a lowercase UUID).
+    static func isExerciseId(_ id: String) -> Bool {
+        if !id.isEmpty, id.allSatisfy(\.isNumber) { return true }
+        guard id.hasPrefix("custom-") else { return false }
+        let uuid = id.dropFirst("custom-".count)
+        return UUID(uuidString: String(uuid)) != nil && uuid == uuid.lowercased()
     }
 }

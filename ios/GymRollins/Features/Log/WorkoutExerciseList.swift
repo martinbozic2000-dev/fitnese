@@ -14,6 +14,7 @@ struct WorkoutExerciseList: View {
     @Environment(AppEnvironment.self) private var env
     /// The read-only rows' "W" / "1" column, growing with the text size.
     @ScaledMetric(relativeTo: .caption) private var setLabelWidth: CGFloat = 22
+    @State private var detail: ExerciseDetailLink?
 
     private var unit: WeightUnit { env.profile.unit }
 
@@ -27,6 +28,7 @@ struct WorkoutExerciseList: View {
                 exerciseCard(entry, entryIndex: entryIndex)
             }
         }
+        .exerciseDetailSheet($detail)
     }
 
     /// The entry's mode (reps, time or cardio): the library's exercise, else the sets' shape.
@@ -44,11 +46,20 @@ struct WorkoutExerciseList: View {
         VStack(alignment: .leading, spacing: 4) {
             // The exercise's photo with its muscle badge, as in the workout's overview; the badge hangs below the
             // photo's corner, so the header keeps room under it.
-            HStack(spacing: 12) {
-                ExerciseThumbnail(exercise: env.library.exercise(entry.exerciseId))
-                Text(Self.name(of: entry, library: env.library))
-                    .font(.headline).foregroundStyle(Theme.textPrimary)
+            // A tap on the exercise opens its page with the muscles it works.
+            Button { detail = ExerciseDetailLink(id: entry.exerciseId) } label: {
+                HStack(spacing: 12) {
+                    ExerciseThumbnail(exercise: env.library.exercise(entry.exerciseId))
+                    Text(Self.name(of: entry, library: env.library))
+                        .font(.headline).foregroundStyle(Theme.textPrimary)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
+                }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .disabled(editing)
+            .accessibilityIdentifier("detail.exercise.open.\(entry.exerciseId)")
             .padding(.bottom, 8)
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { setIndex, set in
                 setRow(set, entry: entry, entryIndex: entryIndex, setIndex: setIndex)

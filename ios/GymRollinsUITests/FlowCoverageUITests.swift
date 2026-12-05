@@ -68,8 +68,8 @@ final class FlowCoverageUITests: XCTestCase {
         let title = app.staticTexts["detail.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertEqual(title.label, "Barbell Bench Press")
-        XCTAssertTrue(app.buttons["Instructions"].exists)
-        XCTAssertFalse(app.staticTexts["No instructions for this exercise yet."].exists)
+        XCTAssertTrue(app.buttons["Navodila"].isSelected, "the how-to opens on the instructions")
+        XCTAssertFalse(app.staticTexts["Za to vajo še ni navodil."].exists)
     }
 
     // MARK: 3.7 Exercise options: notes

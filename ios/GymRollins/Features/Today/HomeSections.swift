@@ -24,6 +24,16 @@ enum MuscleNameSl {
         }
     }
 
+    /// The word under the recovery percent, by the same thresholds as the colours (`RecoveryStatus`): "57 %" alone
+    /// read as "obnovljeno" though the muscle was only partly back (owner, 2026-12-05).
+    static func status(_ status: RecoveryStatus) -> String {
+        switch status {
+        case .fresh: "obnovljeno"
+        case .recovering: "v obnovi"
+        case .fatigued: "utrujeno"
+        }
+    }
+
     /// "Prsa, triceps in 2 več": the first two, then how many more.
     static func line(_ groups: [MuscleGroup]) -> String {
         let names = groups.prefix(2).enumerated().map { $0.offset == 0 ? of($0.element) : of($0.element).lowercased() }
@@ -81,7 +91,7 @@ struct RecoveryCarousel: View {
             VStack(spacing: 2) {
                 Text(MuscleNameSl.of(item.group)).font(.title3.weight(.semibold))
                 Text("\(item.percent) %").font(Theme.number(44, heavy: true))
-                Text("obnovljeno").font(.subheadline.weight(.semibold)).foregroundStyle(tint)
+                Text(MuscleNameSl.status(item.status)).font(.subheadline.weight(.semibold)).foregroundStyle(tint)
                 Text(MuscleNameSl.lastTrained(item.lastTrained, now: now))
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
                     .padding(.top, 4)
@@ -91,7 +101,7 @@ struct RecoveryCarousel: View {
         .frame(width: 200, height: 200)
         .padding(.bottom, 24)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(MuscleNameSl.of(item.group)), \(item.percent) % obnovljeno, "
+        .accessibilityLabel("\(MuscleNameSl.of(item.group)), \(item.percent) %, \(MuscleNameSl.status(item.status)), "
             + MuscleNameSl.lastTrained(item.lastTrained, now: now))
     }
 }

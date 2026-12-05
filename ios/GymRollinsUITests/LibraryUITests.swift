@@ -49,10 +49,10 @@ final class LibraryUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 5))
-        app.buttons["Muscles"].tap()
+        XCTAssertTrue(app.buttons["Mišice"].isSelected, "the page opens on the muscles")
         let map = app.otherElements["detail.muscleMap"]
         XCTAssertTrue(map.waitForExistence(timeout: 5))
-        XCTAssertTrue(map.label.localizedCaseInsensitiveContains("chest"), map.label)
+        XCTAssertTrue(map.label.localizedCaseInsensitiveContains("prsa"), map.label)
     }
 
     func testSearchAndOpenDetail() {
@@ -65,9 +65,9 @@ final class LibraryUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["detail.title"].label, "Barbell Bench Press")
-        // The "Instructions" tab is a segmented-control segment, which XCUITest exposes as a
+        // The "Navodila" tab is a segmented-control segment, which XCUITest exposes as a
         // Button, not a StaticText (confirmed via an accessibility hierarchy dump).
-        XCTAssertTrue(app.buttons["Instructions"].exists)
+        XCTAssertTrue(app.buttons["Navodila"].exists)
     }
 
     func testFilterByBodyPart() {

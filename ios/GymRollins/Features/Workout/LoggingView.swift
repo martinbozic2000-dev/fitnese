@@ -32,6 +32,8 @@ struct LoggingView: View {
     /// What the ··· menu picked that opens its own sheet, opened once the menu has closed.
     @State private var optionsChoice: ExerciseOptionsSheet.Choice?
     @State private var detailExercise: String?
+    /// The thumbnail's how-to: the same exercise page, opened on its instructions.
+    @State private var howToExercise: String?
     @State private var confirmingNever: String?
     @State private var menuError: String?
     @State private var history: [SessionResult] = []
@@ -132,6 +134,7 @@ struct LoggingView: View {
             if case .workout(let session, _) = model { ReorderSheet(session: session) }
         }
         .navigationDestination(item: $detailExercise) { ExerciseDetailView(exerciseId: $0) }
+        .navigationDestination(item: $howToExercise) { ExerciseDetailView(exerciseId: $0, initialTab: .instructions) }
         .exercisePreferenceConfirmation($confirmingNever, error: $menuError)
         .onDisappear(perform: commitAll)
         // Typed text means the old unit: never reinterpret it (what it parsed to is already written).
@@ -249,7 +252,7 @@ struct LoggingView: View {
 
     /// Thumbnail of the exercise: opens its details (how to do it).
     private func howToButton(_ exerciseId: String) -> some View {
-        Button { detailExercise = exerciseId } label: {
+        Button { howToExercise = exerciseId } label: {
             ExerciseThumbnail(exercise: exercise, size: 44, showsMuscles: false)
                 .clipShape(.rect(cornerRadius: 12))
         }

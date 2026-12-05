@@ -94,12 +94,13 @@ final class TodayFlexUITests: XCTestCase {
         XCTAssertFalse(row.exists, "the routine itself no longer has it")
     }
 
-    func testRowMenuOpensInstructions() {
+    func testRowMenuOpensMuscles() {
         let app = XCUIApplication.launchReady { $0.buttons["today.start"] }
         app.buttons["today.row.menu.0025"].tap()
-        let instructions = app.buttons["Video & Instructions"]
-        XCTAssertTrue(instructions.waitForExistence(timeout: 5))
-        instructions.tap()
+        let details = app.buttons["Mišice in navodila"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        details.tap()
         XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.otherElements["detail.muscleMap"].waitForExistence(timeout: 5), "opens on the muscles")
     }
 }

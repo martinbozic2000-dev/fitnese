@@ -33,6 +33,25 @@ import UIKit
         #expect(provider.media(for: exercise("0453")) == nil)
     }
 
+    @Test func customExercisesHaveOwnPhotosToo() throws {
+        let id = "custom-7068f1b5-3db9-4368-9d87-acdca52ae572"
+        let parsed = try #require(BundledOwnPhotoProvider.parse("own-\(id)-0.jpg"))
+        #expect(parsed.id == id && parsed.frame == 0)
+        #expect(BundledOwnPhotoProvider.parse("own-custom-not-a-uuid-0.jpg") == nil)
+        #expect(BundledOwnPhotoProvider.parse("own-custom-7068F1B5-3DB9-4368-9D87-ACDCA52AE572-0.jpg") == nil)
+        let provider = BundledOwnPhotoProvider(files: [file("own-\(id)-0.jpg")])
+        #expect(provider.media(for: exercise(id))?.photos.count == 1)
+    }
+
+    /// The owner's routines show one catalog photo per exercise (2026-12-05), custom exercises included.
+    @Test func appBundleShipsTheOwnersExercisePhotos() throws {
+        let provider = BundledOwnPhotoProvider.bundled()
+        for id in ["0748", "0757", "0241", "custom-7068f1b5-3db9-4368-9d87-acdca52ae572"] {
+            let media = try #require(provider.media(for: exercise(id)), "\(id)")
+            #expect(media.photos.allSatisfy { UIImage(contentsOfFile: $0.path()) != nil })
+        }
+    }
+
     @Test func appBundleShipsTheEZBarTricepsExtensionPhotos() throws {
         let provider = BundledOwnPhotoProvider.bundled()
         let media = try #require(provider.media(for: exercise("0453")))
