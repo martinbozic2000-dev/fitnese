@@ -48,6 +48,18 @@ export interface RoutineExercise {
   inc_kg?: number | null
   sg?: string | null
   weight_set_at?: string | null
+  /** The next session's sets one by one, as a set-plan change wrote them; absent without one. */
+  set_plan?: PlannedSetRow[] | null
+  /** When `set_plan` was written. */
+  set_plan_at?: string | null
+}
+
+/** One set of a routine exercise's `set_plan`, with a workout set's short keys. */
+export interface PlannedSetRow {
+  w_kg: number
+  w_lb?: number | null
+  r: number
+  warmup?: boolean | null
 }
 
 export interface RoutineRow {

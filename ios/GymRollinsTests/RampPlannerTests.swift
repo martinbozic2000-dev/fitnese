@@ -38,4 +38,60 @@ import Testing
                                          history: [], last: last([(70, 10), (75, 10), (80, 10)]))
         #expect(entry.sets.allSatisfy { $0.weightKg == 100 })
     }
+
+    // MARK: Set plan (a set-plan change: the next session's sets one by one)
+
+    private let setPlan = [
+        PlannedSet(weightKg: 40, reps: 8, warmup: true), PlannedSet(weightKg: 100, reps: 8),
+        PlannedSet(weightKg: 80, reps: 10),
+    ]
+
+    private func planned(at seconds: TimeInterval) -> RoutineExercise {
+        RoutineExercise(exerciseId: "0198", sets: 2, reps: 12, repsMin: 8, weightKg: 100,
+                        weightSetAt: Date(timeIntervalSince1970: seconds), setPlan: setPlan,
+                        setPlanAt: Date(timeIntervalSince1970: seconds))
+    }
+
+    @Test func aSetPlanNewerThanTheLastSessionIsTheNextSession() {
+        let entry = SessionPlanner.entry(for: planned(at: 2_000), policy: .double, profile: Profile(),
+                                         exercise: pulldown, history: [], last: last([(70, 10), (75, 10), (80, 10)]))
+        #expect(entry.sets.map(\.weightKg) == [40, 100, 80])
+        #expect(entry.sets.map(\.reps) == [8, 8, 10])
+        #expect(entry.sets.map(\.warmup) == [true, false, false])
+        #expect(entry.sets.allSatisfy { !$0.done })
+    }
+
+    @Test func aSetPlanIsTheFirstSessionOfAnExerciseWithoutHistory() {
+        let entry = SessionPlanner.entry(for: planned(at: 2_000), policy: .double, profile: Profile(),
+                                         exercise: pulldown, history: [])
+        #expect(entry.sets.map(\.weightKg) == [40, 100, 80])
+        #expect(entry.sets.map(\.warmup) == [true, false, false])
+    }
+
+    /// The session done from the plan (the top set first) is what the next one is built from: the same shape, one step
+    /// heavier once the top set reached 10 reps, the warm-up as it was.
+    @Test func aSessionLoggedAfterTheSetPlanTakesOver() {
+        let done = (date: Date(timeIntervalSince1970: 3_000), entry: WorkoutEntry(exerciseId: "0198", sets: [
+            WorkoutSet(weightKg: 40, reps: 8, done: true, warmup: true),
+            WorkoutSet(weightKg: 100, reps: 10, done: true), WorkoutSet(weightKg: 80, reps: 12, done: true),
+        ]))
+        let entry = SessionPlanner.entry(for: planned(at: 2_000), policy: .double, profile: Profile(),
+                                         exercise: pulldown, history: [], last: done)
+        #expect(entry.sets.map(\.weightKg) == [40, 105, 85])
+        #expect(entry.sets.map(\.warmup) == [true, false, false])
+    }
+
+    @Test func aSessionInTheHistoryAfterTheSetPlanRetiresItToo() {
+        let history = [SessionResult(date: Date(timeIntervalSince1970: 3_000), weightKg: 100, reps: [10, 12])]
+        #expect(SessionPlanner.plannedSets(item: planned(at: 2_000), history: history, last: nil) == nil)
+        #expect(SessionPlanner.plannedSets(item: planned(at: 4_000), history: history, last: nil)?.count == 3)
+    }
+
+    @Test func aSetPlanIsNotUsedForATimedExerciseOrAWeightFixedForToday() {
+        let timed = RoutineExercise(exerciseId: "0198", sets: 2, reps: 1, sec: 60, mode: .time, setPlan: setPlan,
+                                    setPlanAt: Date(timeIntervalSince1970: 2_000))
+        #expect(SessionPlanner.plannedSets(item: timed, history: [], last: nil) == nil)
+        let fixed = planned(at: 2_000).with(fixedWeightKg: 90)
+        #expect(SessionPlanner.plannedSets(item: fixed, history: [], last: nil) == nil)
+    }
 }

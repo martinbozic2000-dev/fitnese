@@ -74,6 +74,6 @@ private extension RoutineExercise {
         RoutineExercise(id: id, exerciseId: exerciseId, sets: sets, reps: reps, repsMin: repsMin, sec: sec,
                         weightKg: weight.kg, weightLb: weight.lb, mode: mode, policy: policy, incKg: incKg,
                         supersetGroup: supersetGroup, weightSetAt: weightSetAt, fixedWeightKg: fixedWeightKg,
-                        fixedWeightLb: fixedWeightLb)
+                        fixedWeightLb: fixedWeightLb, setPlan: setPlan, setPlanAt: setPlanAt)
     }
 }

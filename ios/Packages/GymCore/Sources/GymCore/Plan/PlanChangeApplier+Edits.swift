@@ -47,6 +47,9 @@ struct ExerciseDraft {
     var incKg: Double?
     var supersetGroup: String?
     var weightSetAt: Date?
+    /// The next session's sets one by one and when they were written; a new weight, set count or exercise clears them.
+    var setPlan: [PlannedSet]?
+    var setPlanAt: Date?
 
     init(_ e: RoutineExercise) {
         id = e.id
@@ -62,12 +65,19 @@ struct ExerciseDraft {
         incKg = e.incKg
         supersetGroup = e.supersetGroup
         weightSetAt = e.weightSetAt
+        setPlan = e.setPlan
+        setPlanAt = e.setPlanAt
+    }
+
+    mutating func clearSetPlan() {
+        setPlan = nil
+        setPlanAt = nil
     }
 
     var value: RoutineExercise {
         RoutineExercise(id: id, exerciseId: exerciseId, sets: sets, reps: reps, repsMin: repsMin, sec: sec,
                         weightKg: weightKg, weightLb: weightLb, mode: mode, policy: policy, incKg: incKg,
-                        supersetGroup: supersetGroup, weightSetAt: weightSetAt)
+                        supersetGroup: supersetGroup, weightSetAt: weightSetAt, setPlan: setPlan, setPlanAt: setPlanAt)
     }
 }
 
@@ -147,6 +157,7 @@ extension PlanDraft {
         item.weightKg = try Self.checked(c.weightKg, PlanChangeLimits.weightKg, c)
         item.weightLb = try Self.weightLb(c)
         item.weightSetAt = item.weightKg == nil ? nil : now
+        item.clearSetPlan() // written for the old exercise
         routines[r].exercises[e] = item
     }
 
@@ -155,7 +166,9 @@ extension PlanDraft {
         let e = try exerciseIndex(c, in: r)
         var item = routines[r].exercises[e]
         switch c.type {
-        case .sets: item.sets = try Self.requiredIn(c.sets, PlanChangeLimits.sets, c)
+        case .sets:
+            item.sets = try Self.requiredIn(c.sets, PlanChangeLimits.sets, c)
+            item.clearSetPlan() // another number of sets than the plan's
         case .reps:
             item.reps = try Self.requiredIn(c.reps, PlanChangeLimits.reps, c)
             if let min = try Self.repsMin(c, top: item.reps) { item.repsMin = min }
@@ -165,6 +178,8 @@ extension PlanDraft {
             item.weightKg = try Self.requiredIn(c.weightKg, PlanChangeLimits.weightKg, c)
             item.weightLb = try Self.weightLb(c) // nil without one: the new kg has no pound number
             item.weightSetAt = now // a planned weight: progression uses it as-is next session
+            item.clearSetPlan() // written for the old weight
+        case .setPlan: try Self.setPlan(c, on: &item, now: now)
         case .cardio: // speed has no plan field
             item.sec = Int((try Self.requiredIn(c.minutes, PlanChangeLimits.minutes, c) * 60).rounded())
         case .inc: item.incKg = try Self.requiredIn(c.incKg, PlanChangeLimits.incKg, c)
@@ -172,6 +187,31 @@ extension PlanDraft {
         default: throw PlanApplyError.invalid(c.id)
         }
         routines[r].exercises[e] = item
+    }
+
+    /// Stores the change's sets as the item's set plan, stamped `now`, and brings the item's own numbers in line with
+    /// them: the working set count, and the heaviest working weight as the plan weight (stamped too, so nothing else
+    /// overrides it before the next session). Every value is re-checked; the rep range stays the owner's.
+    static func setPlan(_ c: PlanChange, on item: inout ExerciseDraft, now: Date) throws {
+        let plan = try required(c.setPlan, c)
+        let working = plan.filter { !$0.warmup }
+        guard PlanChangeLimits.sets.contains(working.count),
+              PlanChangeLimits.setPlanWarmups.contains(plan.count - working.count) else {
+            throw PlanApplyError.invalid(c.id)
+        }
+        for set in plan {
+            _ = try requiredIn(set.reps, PlanChangeLimits.reps, c)
+            _ = try requiredIn(set.weightKg, PlanChangeLimits.weightKg, c)
+            _ = try checked(set.weightLb, PlanChangeLimits.weightLb, c)
+        }
+        let topKg = working.map(\.weightKg).max() ?? 0
+        let top = working.first { $0.weightKg == topKg && $0.weightLb != nil } ?? working.first { $0.weightKg == topKg }
+        item.sets = working.count
+        item.weightKg = topKg
+        item.weightLb = top?.weightLb
+        item.weightSetAt = now
+        item.setPlan = plan
+        item.setPlanAt = now
     }
 
     mutating func reorder(_ c: PlanChange) throws {

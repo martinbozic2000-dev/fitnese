@@ -77,7 +77,10 @@ export const TOOL_SPECS = [
     title: 'Get training plan',
     description:
       `Get the owner's current routines, weekly schedule and exercise preferences. ${UNITS} Use routine ` +
-      `and exercise ids from here in change_plan. ${PREFS}`,
+      `and exercise ids from here in change_plan. ${PREFS} An exercise's planned_sets are the sets a set-plan ` +
+      'change wrote for its next workout, one by one (warm-ups and working sets): they count until a workout of ' +
+      'that exercise is logged after planned_sets_at, and from then on the app builds each session from the one ' +
+      'before.',
     input: schemas.empty,
     annotations: READ,
     run: (ctx) => getPlan(ctx),

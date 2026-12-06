@@ -14,6 +14,43 @@ public enum ProgressionPolicy: String, Codable, Sendable, CaseIterable {
     }
 }
 
+/// One set of a routine item's set plan (`RoutineExercise.setPlan`): a warm-up or a working set with its own weight and
+/// reps. The JSON contract of a `set-plan` change's `setPlan` (shared with the MCP server).
+public struct PlannedSet: Codable, Sendable, Hashable {
+    public let weightKg: Double
+    /// The pound number `weightKg` was given as (`PoundWeight`); nil when none was. It never disagrees with `weightKg`:
+    /// the init drops one that does.
+    public let weightLb: Double?
+    public let reps: Int
+    public let warmup: Bool
+
+    public init(weightKg: Double, weightLb: Double? = nil, reps: Int, warmup: Bool = false) {
+        self.weightKg = weightKg
+        self.weightLb = PoundWeight.agreeing(weightLb, kg: weightKg)
+        self.reps = reps
+        self.warmup = warmup
+    }
+
+    /// The weight as kg and pound number.
+    public var weight: PoundWeight { PoundWeight(kg: weightKg, lb: weightLb) }
+
+    enum CodingKeys: String, CodingKey {
+        case weightKg, weightLb, reps, warmup
+    }
+
+    /// Decodes through the init: a missing `warmup` is a working set, and a `weightLb` that disagrees with `weightKg`
+    /// is dropped.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            weightKg: try c.decode(Double.self, forKey: .weightKg),
+            weightLb: try c.decodeIfPresent(Double.self, forKey: .weightLb),
+            reps: try c.decode(Int.self, forKey: .reps),
+            warmup: try c.decodeIfPresent(Bool.self, forKey: .warmup) ?? false
+        )
+    }
+}
+
 public struct RoutineExercise: Codable, Sendable, Identifiable, Hashable {
     public let id: UUID
     public let exerciseId: String
@@ -36,11 +73,19 @@ public struct RoutineExercise: Codable, Sendable, Identifiable, Hashable {
     public let fixedWeightKg: Double?
     /// `fixedWeightKg`'s pound number, as `weightLb` is `weightKg`'s.
     public let fixedWeightLb: Double?
+    /// The sets of the next session, one by one (warm-ups and working sets, each with its own weight and reps), as a
+    /// `set-plan` change wrote them. The next workout starts with exactly these while they are newer than the
+    /// exercise's last session (`setPlanAt`); after that session the app builds on what was logged, as always. Nil
+    /// without one. Setting a new plan weight or set count drops it.
+    public let setPlan: [PlannedSet]?
+    /// When `setPlan` was written; nil without one.
+    public let setPlanAt: Date?
 
     public init(id: UUID = UUID(), exerciseId: String, sets: Int, reps: Int, repsMin: Int? = nil, sec: Int? = nil,
                 weightKg: Double? = nil, weightLb: Double? = nil, mode: ExerciseMode = .reps,
                 policy: ProgressionPolicy? = nil, incKg: Double? = nil, supersetGroup: String? = nil,
-                weightSetAt: Date? = nil, fixedWeightKg: Double? = nil, fixedWeightLb: Double? = nil) {
+                weightSetAt: Date? = nil, fixedWeightKg: Double? = nil, fixedWeightLb: Double? = nil,
+                setPlan: [PlannedSet]? = nil, setPlanAt: Date? = nil) {
         self.id = id
         self.exerciseId = exerciseId
         self.sets = sets
@@ -56,6 +101,10 @@ public struct RoutineExercise: Codable, Sendable, Identifiable, Hashable {
         self.weightSetAt = weightSetAt
         self.fixedWeightKg = fixedWeightKg
         self.fixedWeightLb = PoundWeight.agreeing(fixedWeightLb, kg: fixedWeightKg)
+        // A set plan and its date go together, and an empty plan is no plan.
+        let plan = setPlan.flatMap { $0.isEmpty ? nil : $0 }
+        self.setPlan = setPlanAt == nil ? nil : plan
+        self.setPlanAt = plan == nil ? nil : setPlanAt
     }
 
     /// The planned weight as kg and pound number; nil with none planned.
@@ -75,7 +124,7 @@ public struct RoutineExercise: Codable, Sendable, Identifiable, Hashable {
         RoutineExercise(id: id, exerciseId: exerciseId, sets: sets, reps: reps, repsMin: repsMin, sec: sec,
                         weightKg: weightKg, weightLb: weightLb, mode: mode, policy: policy, incKg: incKg,
                         supersetGroup: supersetGroup, weightSetAt: weightSetAt, fixedWeightKg: fixedWeight?.kg,
-                        fixedWeightLb: fixedWeight?.lb)
+                        fixedWeightLb: fixedWeight?.lb, setPlan: setPlan, setPlanAt: setPlanAt)
     }
 
     /// This item with a new planned weight, stamped `date` so progression uses it next session. Its pound number stays
@@ -84,7 +133,8 @@ public struct RoutineExercise: Codable, Sendable, Identifiable, Hashable {
         with(weight: PoundWeight.replacing(weight, kg: weightKg), setAt: date)
     }
 
-    /// This item with a new planned weight, kg and pound number, stamped `date` as `with(weightKg:setAt:)`.
+    /// This item with a new planned weight, kg and pound number, stamped `date` as `with(weightKg:setAt:)`. A set plan
+    /// is dropped: it was written for the old weight.
     public func with(weight: PoundWeight, setAt date: Date) -> RoutineExercise {
         RoutineExercise(id: id, exerciseId: exerciseId, sets: sets, reps: reps, repsMin: repsMin, sec: sec,
                         weightKg: weight.kg, weightLb: weight.lb, mode: mode, policy: policy, incKg: incKg,
@@ -94,7 +144,7 @@ public struct RoutineExercise: Codable, Sendable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, exerciseId, sets, reps, repsMin, sec, weightKg, weightLb, mode, policy, incKg, supersetGroup
-        case weightSetAt, fixedWeightKg, fixedWeightLb
+        case weightSetAt, fixedWeightKg, fixedWeightLb, setPlan, setPlanAt
     }
 
     /// Older payloads without a field get the init's default; pound numbers that disagree with their kg are dropped.
@@ -115,7 +165,9 @@ public struct RoutineExercise: Codable, Sendable, Identifiable, Hashable {
             supersetGroup: try c.decodeIfPresent(String.self, forKey: .supersetGroup),
             weightSetAt: try c.decodeIfPresent(Date.self, forKey: .weightSetAt),
             fixedWeightKg: try c.decodeIfPresent(Double.self, forKey: .fixedWeightKg),
-            fixedWeightLb: try c.decodeIfPresent(Double.self, forKey: .fixedWeightLb)
+            fixedWeightLb: try c.decodeIfPresent(Double.self, forKey: .fixedWeightLb),
+            setPlan: try c.decodeIfPresent([PlannedSet].self, forKey: .setPlan),
+            setPlanAt: try c.decodeIfPresent(Date.self, forKey: .setPlanAt)
         )
     }
 }

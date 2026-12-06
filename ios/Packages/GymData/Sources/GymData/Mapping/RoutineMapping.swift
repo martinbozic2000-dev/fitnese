@@ -14,7 +14,9 @@ extension RoutineExerciseRecord {
         RoutineExercise(id: id, exerciseId: exerciseId, sets: sets, reps: reps, repsMin: repsMin, sec: sec,
                         weightKg: weightKg, weightLb: weightLb, mode: ExerciseMode(rawValue: modeRaw) ?? .reps,
                         policy: policyRaw.flatMap(ProgressionPolicy.init(rawValue:)), incKg: incKg,
-                        supersetGroup: supersetGroup, weightSetAt: weightSetAt)
+                        supersetGroup: supersetGroup, weightSetAt: weightSetAt,
+                        setPlan: setPlanData.flatMap { try? JSONDecoder().decode([PlannedSet].self, from: $0) },
+                        setPlanAt: setPlanAt)
     }
 
     public convenience init(_ value: RoutineExercise, position: Int) {
@@ -22,6 +24,7 @@ extension RoutineExerciseRecord {
                   repsMin: value.repsMin, sec: value.sec, weightKg: value.weightKg, weightLb: value.weightLb,
                   weightSetAt: value.weightSetAt,
                   modeRaw: value.mode.rawValue,
-                  policyRaw: value.policy?.rawValue, incKg: value.incKg, supersetGroup: value.supersetGroup)
+                  policyRaw: value.policy?.rawValue, incKg: value.incKg, supersetGroup: value.supersetGroup,
+                  setPlanData: value.setPlan.flatMap { try? JSONEncoder().encode($0) }, setPlanAt: value.setPlanAt)
     }
 }

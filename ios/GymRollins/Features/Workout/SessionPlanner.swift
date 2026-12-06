@@ -61,11 +61,16 @@ enum SessionPlanner {
 
     /// `last`: the exercise's last session. A reps exercise then starts from it, the owner's way (`RampProgression`):
     /// the same sets, one step heavier once its top set reached 10 reps — unless the routine's weight was set after it.
+    /// A set plan newer than every session of the exercise comes first: the entry is exactly its sets (`plannedSets`).
     static func entry(for item: RoutineExercise, policy: ProgressionPolicy, profile: Profile, exercise: Exercise?,
                       history: [SessionResult], autoWarmups: Bool = true, loads: ListingLoads? = nil,
                       last: (date: Date, entry: WorkoutEntry)? = nil) -> WorkoutEntry {
         let isBarbell = exercise?.isBarbellLoaded ?? false
         let multiplier = multiplier(for: exercise)
+        if let planned = plannedSets(item: item, history: history, last: last) {
+            let sets = planned.map { $0.with(multiplier: multiplier) }
+            return WorkoutEntry(exerciseId: item.exerciseId, sets: sets, supersetGroup: item.supersetGroup)
+        }
         if let ramp = rampSets(item: item, policy: policy, exercise: exercise, last: last) {
             let sets = ramp.map { $0.with(multiplier: multiplier) }
             return WorkoutEntry(exerciseId: item.exerciseId, sets: sets, supersetGroup: item.supersetGroup)
@@ -81,6 +86,19 @@ enum SessionPlanner {
             ? WarmupGenerator.sets(workingKg: suggestion.weightKg, barKg: profile.barKg, rounder: rounder)
             : []
         return WorkoutEntry(exerciseId: item.exerciseId, sets: warmups + working, supersetGroup: item.supersetGroup)
+    }
+
+    /// The item's set plan as the next session's sets (a `set-plan` change: warm-ups and working sets, each with its own
+    /// weight and reps), or nil: no plan, not a reps exercise, a weight fixed for today, or a session of the exercise
+    /// logged since the plan was written. That session is then what the next one is built from (`rampSets`), so the
+    /// plan's shape carries on by itself and the plan is used once.
+    static func plannedSets(item: RoutineExercise, history: [SessionResult],
+                            last: (date: Date, entry: WorkoutEntry)?) -> [WorkoutSet]? {
+        guard item.mode == .reps, item.fixedWeightKg == nil, let plan = item.setPlan, !plan.isEmpty,
+              let writtenAt = item.setPlanAt else { return nil }
+        let sessions = history.map(\.date) + (last.map { [$0.date] } ?? [])
+        if let newest = sessions.max(), newest >= writtenAt { return nil }
+        return plan.map { WorkoutSet(weightKg: $0.weightKg, weightLb: $0.weightLb, reps: $0.reps, warmup: $0.warmup) }
     }
 
     /// The next sets from the last session (`RampProgression`), or nil to plan from the routine: no last session, not

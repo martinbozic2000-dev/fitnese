@@ -92,6 +92,24 @@ import Testing
         #expect(try container.mainContext.fetch(FetchDescriptor<RoutineExerciseRecord>()).count == 2)
     }
 
+    /// A set-plan change's sets (warm-ups and working sets, one by one) are stored with the item and come back as
+    /// they were; an item without one has none.
+    @Test func routineKeepsAnItemsSetPlan() throws {
+        let repo = RoutineRepository(context: container.mainContext, now: clock)
+        let sets = [
+            PlannedSet(weightKg: 40, reps: 8, warmup: true), PlannedSet(weightKg: 100, reps: 8),
+            PlannedSet(weightKg: 80, reps: 10),
+        ]
+        let planned = RoutineExercise(exerciseId: "0025", sets: 2, reps: 10, weightKg: 100, weightSetAt: clock(),
+                                      setPlan: sets, setPlanAt: clock())
+        let routine = Routine(name: "Push", exercises: [planned, RoutineExercise(exerciseId: "0314", sets: 3, reps: 10)])
+        try repo.upsert(routine)
+        let stored = try #require(try repo.all().first)
+        #expect(stored.exercises == routine.exercises)
+        #expect(stored.exercises[0].setPlan == sets && stored.exercises[0].setPlanAt == clock())
+        #expect(stored.exercises[1].setPlan == nil && stored.exercises[1].setPlanAt == nil)
+    }
+
     /// Proposal apply and undo stage routine edits unsaved and roll the context back when a later step fails. On the
     /// iOS 27 / macOS 27 SwiftData, that rollback aborted the app when an upsert wrote the routine's fields before
     /// swapping its exercises; it has to put back the saved routine instead.

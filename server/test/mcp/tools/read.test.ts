@@ -380,3 +380,35 @@ test('list_workouts: active kcal, average heart rate and effort on the lines tha
   assertEquals('active_kcal' in first || 'avg_hr' in first || 'effort' in first, false)
   assertEquals(out.withheld, undefined)
 })
+
+test("get_plan: an exercise's set plan shows as planned_sets, in order, with when it was written", async () => {
+  const out = json(await getPlan(await ctx((d) => {
+    d.routines[0]!.exercises[0] = {
+      ...d.routines[0]!.exercises[0]!,
+      set_plan: [
+        { w_kg: 40, r: 8, warmup: true },
+        { w_kg: 61.23, w_lb: 135, r: 8 },
+        { w_kg: 50, r: 10, warmup: false },
+      ],
+      set_plan_at: '2026-09-25T18:00:00.000Z',
+    }
+  })))
+  const [bench, other] = out.routines[0].exercises
+  assertEquals(bench.planned_sets, [
+    { warmup: true, reps: 8, weight_kg: 40, weight_display: '88.2 lb (40 kg)' },
+    { warmup: false, reps: 8, weight_kg: 61.23, weight_lb: 135, weight_display: '135 lb (61.2 kg)' },
+    { warmup: false, reps: 10, weight_kg: 50, weight_display: '110.2 lb (50 kg)' },
+  ])
+  assertEquals(bench.planned_sets_at, '2026-09-25T18:00:00.000Z')
+  assertEquals(other.planned_sets, undefined)
+  assertEquals(other.planned_sets_at, undefined)
+})
+
+test('get_plan: an empty set plan, or one without its date, is not shown', async () => {
+  const out = json(await getPlan(await ctx((d) => {
+    d.routines[0]!.exercises[0] = { ...d.routines[0]!.exercises[0]!, set_plan: [], set_plan_at: '2026-09-25T18:00:00Z' }
+    d.routines[0]!.exercises[1] = { ...d.routines[0]!.exercises[1]!, set_plan: [{ w_kg: 40, r: 8 }] }
+  })))
+  assertEquals(out.routines[0].exercises[0].planned_sets, undefined)
+  assertEquals(out.routines[0].exercises[1].planned_sets, undefined)
+})

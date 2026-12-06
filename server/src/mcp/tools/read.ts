@@ -1,6 +1,6 @@
 // Read-only tools: profile, plan, workouts, bodyweight, exercise search. History and the training summary live in
 // history.ts / summary.ts and are re-exported here.
-import type { EntryRow, ExerciseRow, SetRow, WeightUnit, WorkoutRow } from '../db.ts'
+import type { EntryRow, ExerciseRow, RoutineExercise, SetRow, WeightUnit, WorkoutRow } from '../db.ts'
 import { exerciseMap, ownerUnit, preferenceMap, WEEKDAYS } from './common.ts'
 import {
   clamp,
@@ -81,6 +81,22 @@ export async function getProfile({ db }: ToolCtx): Promise<ToolResult> {
   })
 }
 
+/**
+ * A routine exercise's set plan (a set-plan change), as get_plan answers it: the sets in order, each a warm-up or a
+ * working set with its weight and reps, and when they were written. Nothing without one.
+ */
+function plannedSets(e: RoutineExercise, unit: WeightUnit): Record<string, unknown> {
+  if (!Array.isArray(e.set_plan) || e.set_plan.length === 0 || !e.set_plan_at) return {}
+  return {
+    planned_sets: e.set_plan.map((s) => ({
+      warmup: s.warmup === true,
+      reps: s.r,
+      ...weight(s.w_kg, unit, s.w_lb),
+    })),
+    planned_sets_at: e.set_plan_at,
+  }
+}
+
 export async function getPlan({ db }: ToolCtx): Promise<ToolResult> {
   await requireReads(db, 'plan')
   const [unit, routines, schedule, prefs] = await Promise.all([
@@ -120,6 +136,7 @@ export async function getPlan({ db }: ToolCtx): Promise<ToolResult> {
           prog: e.prog,
           inc_kg: e.inc_kg,
           superset_group: e.sg,
+          ...plannedSets(e, unit),
         })
       ),
     })),
