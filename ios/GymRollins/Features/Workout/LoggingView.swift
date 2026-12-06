@@ -28,6 +28,8 @@ struct LoggingView: View {
     @State private var showHistory = false
     @State private var showPlates = false
     @State private var showSwap = false
+    /// Another exercise of the workout picked for Zamenjaj vajo from its long press.
+    @State private var swapOther: OtherSwap?
     @State private var showReorder = false
     /// What the ··· menu picked that opens its own sheet, opened once the menu has closed.
     @State private var optionsChoice: ExerciseOptionsSheet.Choice?
@@ -124,6 +126,9 @@ struct LoggingView: View {
             if let exerciseId = model.exerciseId {
                 SwapSheet(exerciseId: exerciseId, excluded: model.swapExcluded, onPick: swap)
             }
+        }
+        .sheet(item: $swapOther) { other in
+            SwapSheet(exerciseId: other.exerciseId) { swap(entryId: other.id, to: $0) }
         }
         .sheet(isPresented: $showOptions, onDismiss: openOptionsChoice) {
             if case .workout(let session, let entryId) = model {
@@ -263,8 +268,9 @@ struct LoggingView: View {
 
     // MARK: Actions + hint
 
-    /// Add Set and history. In a workout that's all (a clean card): the rest is set by tapping a rest in the table,
-    /// and replace, plates and the order of the exercises are in ···. Today's plan keeps rest, plates and replace here.
+    /// Add Set, history and replace (owner, 2026-12-06: replace has to be in sight, not only in ···). In a workout the
+    /// rest is set by tapping a rest in the table, and plates and the order of the exercises are in ···. Today's plan
+    /// keeps rest and plates here too.
     private var actionsRow: some View {
         HStack(spacing: 8) {
             addSetButton
@@ -276,10 +282,10 @@ struct LoggingView: View {
                 }
             }
             iconButton("chart.bar", label: "Zgodovina", identifier: "logging.chip.history") { showHistory = true }
-            if model.isPlan {
-                iconButton("arrow.left.arrow.right", label: "Zamenjaj vajo", identifier: "logging.chip.swap") {
-                    showSwap = true
-                }
+            iconButton("arrow.left.arrow.right", label: "Zamenjaj vajo", identifier: "logging.chip.swap") {
+                commitAll()
+                focus = nil
+                showSwap = true
             }
         }
         .padding(.top, 2)
@@ -456,6 +462,9 @@ struct LoggingView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            Button { swapOther = OtherSwap(id: entry.id, exerciseId: entry.exerciseId) } label: {
+                Label("Zamenjaj vajo", systemImage: "arrow.left.arrow.right")
+            }
             Button { showReorder = true } label: { Label("Vrstni red vaj", systemImage: "arrow.up.arrow.down") }
         }
         .accessibilityIdentifier("logging.other.\(entry.exerciseId)")
@@ -633,6 +642,19 @@ extension LoggingView {
         edit = nil
         let history = (try? env.workouts.history(exerciseId: candidate.id, limit: 5)) ?? []
         model.swap(to: candidate, profile: env.profile, history: history, loads: env.gymLoads(candidate.id))
+    }
+
+    /// Replaces another exercise of the workout (its long press), in place: this screen stays on its own exercise.
+    private func swap(entryId: UUID, to candidate: Exercise) {
+        guard case .workout(let session, _) = model else { return }
+        let history = (try? env.workouts.history(exerciseId: candidate.id, limit: 5)) ?? []
+        ExerciseScreenModel.workout(session, entryId: entryId)
+            .swap(to: candidate, profile: env.profile, history: history, loads: env.gymLoads(candidate.id))
+    }
+
+    struct OtherSwap: Identifiable {
+        let id: UUID
+        let exerciseId: String
     }
 
     private func resetSets(_ editor: TodayPlanEditor, _ itemId: UUID) {
