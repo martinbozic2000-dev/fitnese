@@ -2,7 +2,8 @@ import GymWatchLink
 import SwiftUI
 
 /// The middle page of a running workout, one clean list like Motra's (owner, 2026-12-03): the rest on top while
-/// resting, then every exercise in order. The shown one is open: its done sets with a green ✓, the next one as a card
+/// resting, then every exercise in order, a finished one at the very bottom (2026-12-06). The shown one is open: its
+/// done sets with a green ✓, the next one as a card
 /// (tap it to change reps or weight, ✓ logs it as it stands), the rest dimmed, and "+ Serija". The other exercises
 /// are a name with a dash per set; a tap shows that one.
 struct SetPageView: View {
@@ -20,7 +21,7 @@ struct SetPageView: View {
                     RestBanner(rest: app.workout.runningRest)
                     if !app.recorder.status.isRunning && !app.recorder.isBusy { NotRecordingBanner() }
                     if let exercises = workout.exercises, !exercises.isEmpty {
-                        ForEach(exercises) { exercise in
+                        ForEach(exercises.doneLast(shown: app.workout.shownEntryId)) { exercise in
                             if exercise.id == app.workout.shownEntryId {
                                 shownExercise(name: exercise.name).id(exercise.id)
                             } else {

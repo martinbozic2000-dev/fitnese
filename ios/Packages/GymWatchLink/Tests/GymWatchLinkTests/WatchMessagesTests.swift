@@ -100,4 +100,15 @@ import Testing
         #expect(WatchAction.skipRest(workoutId: id, entryId: nil, restStartedAt: Self.start).workoutId == id)
         #expect(WatchAction.startToday.workoutId == nil)
     }
+
+    /// A finished exercise goes to the very bottom of the watch's list; the one shown stays put (owner, 2026-12-06).
+    @Test func finishedExercisesGoToTheBottom() {
+        let a = WatchExerciseRow(id: UUID(), name: "Smith Incline", doneSets: 3, totalSets: 3)
+        let b = WatchExerciseRow(id: UUID(), name: "Cable Pulldown", doneSets: 0, totalSets: 3)
+        let c = WatchExerciseRow(id: UUID(), name: "Curl", doneSets: 1, totalSets: 3)
+        let d = WatchExerciseRow(id: UUID(), name: "Empty", doneSets: 0, totalSets: 0)
+        #expect([a, b, c, d].doneLast(shown: b.id).map(\.name) == ["Cable Pulldown", "Curl", "Empty", "Smith Incline"])
+        #expect([a, b, c].doneLast(shown: a.id).map(\.name) == ["Smith Incline", "Cable Pulldown", "Curl"])
+        #expect([a, b].doneLast(shown: nil).map(\.name) == ["Cable Pulldown", "Smith Incline"])
+    }
 }

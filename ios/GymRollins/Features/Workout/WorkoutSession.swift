@@ -113,7 +113,7 @@ final class WorkoutSession: Identifiable {
     }
 
     /// Completes the next undone set of `entryId` with the given values and starts the rest before the next set
-    /// (none before a warm-up or drop set, nor after the exercise's last set). Always acts on the
+    /// (none before a warm-up or drop set; after the exercise's last set the rest before the next exercise). Always acts on the
     /// entry the caller shows, never on `currentEntryId` (which may already have advanced).
     /// `sec` of nil keeps the set's existing duration. `weight` is stored with its pound number.
     /// `loggedAt` is when the set was really logged, when that isn't now (a tap on the watch that took a while to
@@ -129,11 +129,11 @@ final class WorkoutSession: Identifiable {
     }
 
     /// After a set was logged: the rest before the next set (`RestBefore`). A warm-up or drop set comes next with no
-    /// rest, so the rest still running (the one before the set just logged) ends. The exercise's last set starts none.
+    /// rest, so the rest still running (the one before the set just logged) ends. The exercise's last set starts the
+    /// rest before the next exercise (owner, 2026-12-06), unless no exercise is left.
     private func restBeforeNextSet(entryId: UUID, at date: Date) {
-        // The exercise is done: no rest before a next set, and the one still running (now overtime) ends.
         guard !isEntryComplete(entryId), let entry = entry(entryId) else {
-            if rest != nil { skipRest() }
+            restBeforeNextExercise(after: entryId, at: date)
             return
         }
         switch entry.restBeforeNextSet {
@@ -157,8 +157,8 @@ final class WorkoutSession: Identifiable {
         update(entryId: entryId, setId: setId) { $0.with(rir: SetEffort.toggled($0.rir, tapping: choice)) }
     }
 
-    /// Completes every undone set of `entryId` and starts the rest timer, unless that finished the
-    /// exercise (nothing left to rest before).
+    /// Completes every undone set of `entryId` and starts the rest timer; once every exercise is done there is
+    /// nothing left to rest before.
     func logAllSets(entryId: UUID) {
         guard let entry = entry(entryId) else { return }
         let date = now()
@@ -166,7 +166,11 @@ final class WorkoutSession: Identifiable {
             w.updatingSet(entryId: entryId, setId: set.id) { $0.completing(at: date) }
         }
         apply(updated)
-        if !isEntryComplete(entryId) { startRest(entryId: entryId, warmup: false, at: date) }
+        if isEntryComplete(entryId) {
+            restBeforeNextExercise(after: entryId, at: date)
+        } else {
+            startRest(entryId: entryId, warmup: false, at: date)
+        }
         advanceIfComplete(entryId)
     }
 
@@ -394,6 +398,16 @@ final class WorkoutSession: Identifiable {
     }
 
     /// `warmup`: the shorter rest after the warm-ups, before the first set that follows them.
+    /// The exercise `entryId` is done: the rest before the next exercise, the finished one's working rest. With every
+    /// exercise done there is none, and the one still running ends.
+    private func restBeforeNextExercise(after entryId: UUID, at date: Date) {
+        if workout.entriesWithUndoneSets.isEmpty {
+            if rest != nil { skipRest() }
+        } else {
+            startRest(entryId: entryId, warmup: false, at: date)
+        }
+    }
+
     private func startRest(entryId: UUID, warmup: Bool, at date: Date) {
         guard restEnabled, !isAbandoned else { return }
         let timer = RestTimer(startedAt: date, duration: warmup ? warmupRestSeconds : workingRestSeconds(entryId: entryId))

@@ -105,13 +105,14 @@ import Testing
         #expect(!finished.perform(finishedAction, exercise: lookup))
     }
 
-    @Test func loggingTheLastSetOfAnExerciseAdvancesWithoutRest() {
+    /// The exercise's last set starts the rest before the next exercise (owner, 2026-12-06).
+    @Test func loggingTheLastSetOfAnExerciseAdvancesAndRestsBeforeTheNext() {
         let spy = Spy(), clock = Clock()
         let s = make(spy, clock)
         for _ in 0..<2 { _ = s.perform(logNext(s), exercise: lookup) }
         s.skipRest()
         #expect(s.perform(logNext(s), exercise: lookup))
-        #expect(s.rest == nil)
+        #expect(s.rest?.startedAt == clock.now)
         #expect(s.currentEntryId == s.workout.entries[1].id)
     }
 
@@ -145,16 +146,17 @@ import Testing
         #expect(s.currentEntryId == plankEntry.id)
     }
 
-    @Test func loggingTheLastSetDuringARestEndsThatRest() {
+    @Test func loggingTheLastSetDuringARestStartsTheRestBeforeTheNextExercise() {
         let spy = Spy(), clock = Clock()
         let s = make(spy, clock)
         _ = s.perform(logNext(s), exercise: lookup)
         _ = s.perform(logNext(s), exercise: lookup)
-        #expect(s.rest != nil)
-        let cancelledBefore = spy.cancelled
+        let running = s.rest
+        #expect(running != nil)
+        clock.now = clock.now.addingTimeInterval(40)
         #expect(s.perform(logNext(s), exercise: lookup)) // last bench set, still resting
-        #expect(s.rest == nil)
-        #expect(spy.cancelled == cancelledBefore + 1)
+        #expect(s.rest != running)
+        #expect(s.rest?.startedAt == clock.now)
     }
 
     // MARK: Rest

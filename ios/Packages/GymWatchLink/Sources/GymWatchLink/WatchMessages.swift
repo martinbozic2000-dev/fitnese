@@ -66,6 +66,18 @@ public struct WatchExerciseRow: Codable, Sendable, Equatable, Identifiable {
         self.doneSets = doneSets
         self.totalSets = totalSets
     }
+
+    /// Every set logged.
+    public var isDone: Bool { totalSets > 0 && doneSets >= totalSets }
+}
+
+extension Array where Element == WatchExerciseRow {
+    /// The watch's order: a finished exercise goes to the very bottom (owner, 2026-12-06), the others keep the
+    /// workout's order. The one shown stays where it is, so a tap on a done exercise doesn't make it jump.
+    public func doneLast(shown: UUID?) -> [WatchExerciseRow] {
+        let moved = { (row: WatchExerciseRow) in row.isDone && row.id != shown }
+        return filter { !moved($0) } + filter(moved)
+    }
 }
 
 /// A routine the watch can start ("Predloge").

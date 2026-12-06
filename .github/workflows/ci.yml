@@ -114,6 +114,9 @@ jobs:
             -only-testing:GymRollinsTests/WatchCommandHandlerTests \
             -only-testing:GymRollinsTests/WatchSessionActionTests \
             -only-testing:GymRollinsTests/WatchStateMapperTests \
+            -only-testing:GymRollinsTests/WorkoutActivityActionTests \
+            -only-testing:GymRollinsTests/WorkoutSessionTests \
+            -only-testing:GymRollinsTests/ExerciseRestSessionTests \
             -only-testing:GymRollinsTests/ImportedExerciseTraitsTests \
             -only-testing:GymRollinsTests/ExerciseMuscleMapTests \
             -only-testing:GymRollinsTests/BundledOwnPhotoTests \
