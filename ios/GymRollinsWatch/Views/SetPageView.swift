@@ -402,18 +402,13 @@ struct RestBanner: View {
         HStack(spacing: 6) {
             if let rest {
                 Text("Odmor").font(.footnote).foregroundStyle(.secondary)
-                // Counts down, then on past the end ("+0:20") until the next set.
-                TimelineView(.explicit([rest.endsAt])) { context in
-                    if context.date < rest.endsAt {
-                        Text(timerInterval: Date()...max(Date(), rest.endsAt), countsDown: true)
-                            .foregroundStyle(.white)
-                    } else {
-                        HStack(spacing: 0) {
-                            Text("+")
-                            Text(timerInterval: rest.endsAt...Date.distantFuture, countsDown: false)
-                        }
-                        .foregroundStyle(WatchTheme.warmup)
-                    }
+                // Counts down, then on past the end ("+0:20") until the next set. Drawn from the clock every second:
+                // a counting-up Text(timerInterval:) started at the end stayed at "+0:00" on the watch (2026-12-06).
+                TimelineView(.periodic(from: rest.startedAt, by: 1)) { context in
+                    let shown = WatchFormat.rest(endsAt: rest.endsAt, at: context.date)
+                    Text(shown.text)
+                        .foregroundStyle(shown.isOver ? WatchTheme.warmup : .white)
+                        .contentTransition(.identity)
                 }
                 .font(.system(.title3, design: .rounded).monospacedDigit().weight(.bold))
                 .accessibilityLabel("Odmor")

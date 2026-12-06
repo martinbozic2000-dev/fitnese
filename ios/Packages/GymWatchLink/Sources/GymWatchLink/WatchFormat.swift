@@ -17,4 +17,11 @@ public enum WatchFormat {
 
     /// A rest countdown: rounds up, so it reads "0:01" until the very end.
     public static func countdown(_ seconds: TimeInterval) -> String { clock(seconds.rounded(.up)) }
+
+    /// The rest banner at `now`: the time left ("1:12") until `endsAt`, then the overtime ("+0:20") counting on.
+    public static func rest(endsAt: Date, at now: Date) -> (text: String, isOver: Bool) {
+        // A millisecond off, so a tick that lands on a whole second (a hair before or after it) reads that second.
+        let left = endsAt.timeIntervalSince(now) - 0.001
+        return left > 0 ? (countdown(left), false) : ("+" + clock(-left), true)
+    }
 }
