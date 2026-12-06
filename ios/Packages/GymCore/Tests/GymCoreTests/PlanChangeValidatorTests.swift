@@ -57,5 +57,33 @@ private struct Fixture: Decodable {
     @Test func changeTypeJSONNames() throws {
         let data = try JSONEncoder().encode(PlanChangeType.swapExercise)
         #expect(String(decoding: data, as: UTF8.self) == "\"swap-exercise\"")
+        let setPlan = try JSONEncoder().encode(PlanChangeType.setPlan)
+        #expect(String(decoding: setPlan, as: UTF8.self) == "\"set-plan\"")
+    }
+
+    /// The server's JSON: a set without `warmup` is a working set, and a pound number that isn't its kg is dropped.
+    @Test func aSetPlanChangeDecodesItsSets() throws {
+        let json = #"""
+        {"id":"c1","type":"set-plan","routineId":"push","exerciseId":"bench","setPlan":[
+          {"weightKg":40,"reps":8,"warmup":true},
+          {"weightKg":20.41165665,"weightLb":45,"reps":8},
+          {"weightKg":20.3,"weightLb":45,"reps":5,"warmup":false}]}
+        """#
+        let change = try JSONDecoder().decode(PlanChange.self, from: Data(json.utf8))
+        #expect(change.type == .setPlan)
+        #expect(change.setPlan == [
+            PlannedSet(weightKg: 40, reps: 8, warmup: true),
+            PlannedSet(weightKg: 20.41165665, weightLb: 45, reps: 8),
+            PlannedSet(weightKg: 20.3, reps: 5),
+        ])
+        #expect(change.setPlan?[1].weightLb == 45 && change.setPlan?[2].weightLb == nil)
+        let back = try JSONDecoder().decode(PlanChange.self, from: JSONEncoder().encode(change))
+        #expect(back == change)
+    }
+
+    /// A set without its kg can't be planned: the strict decoder refuses the change (the server always fills kg).
+    @Test func aSetWithoutKgDoesNotDecode() {
+        let json = #"{"id":"c1","type":"set-plan","routineId":"push","exerciseId":"bench","setPlan":[{"reps":8}]}"#
+        #expect(throws: (any Error).self) { try JSONDecoder().decode(PlanChange.self, from: Data(json.utf8)) }
     }
 }

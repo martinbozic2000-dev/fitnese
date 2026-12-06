@@ -55,7 +55,42 @@ public struct RoutineDTO: Codable, Sendable, Equatable, ServerStamped {
     }
 }
 
-/// One element of `routines.exercises` (spec §4 shape, plus `weight_set_at` and `weight_lb`).
+/// One set of a routine item's set plan (`set_plan`), with a workout set's short keys.
+public struct PlannedSetDTO: Codable, Sendable, Equatable {
+    public let weightKg: Double
+    /// The weight's pound number: sent only when there is one.
+    public let weightLb: Double?
+    public let reps: Int
+    public let warmup: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case reps = "r", warmup
+        case weightKg = "w_kg", weightLb = "w_lb"
+    }
+
+    public init(_ set: PlannedSet) {
+        weightKg = set.weightKg
+        weightLb = set.weightLb
+        reps = set.reps
+        warmup = set.warmup
+    }
+
+    /// A row without `warmup` is a working set.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        weightKg = try c.decode(Double.self, forKey: .weightKg)
+        weightLb = try c.decodeIfPresent(Double.self, forKey: .weightLb)
+        reps = try c.decode(Int.self, forKey: .reps)
+        warmup = try c.decodeIfPresent(Bool.self, forKey: .warmup) ?? false
+    }
+
+    /// The planned set; a `w_lb` that disagrees with `w_kg` is dropped (`PlannedSet`'s init).
+    public var domain: PlannedSet {
+        PlannedSet(weightKg: weightKg, weightLb: weightLb, reps: reps, warmup: warmup)
+    }
+}
+
+/// One element of `routines.exercises` (spec §4 shape, plus `weight_set_at`, `weight_lb` and the set plan).
 public struct RoutineExerciseDTO: Codable, Sendable, Equatable {
     public let id: UUID
     public let exerciseId: String
@@ -72,11 +107,15 @@ public struct RoutineExerciseDTO: Codable, Sendable, Equatable {
     public let incKg: Double?
     public let sg: String?
     public let weightSetAt: Date?
+    /// The next session's sets one by one (`set_plan`) and when they were written (`set_plan_at`): sent only when the
+    /// item has a set plan; nil from rows without one.
+    public let setPlan: [PlannedSetDTO]?
+    public let setPlanAt: Date?
 
     enum CodingKeys: String, CodingKey {
         case id, position, sets, reps, sec, mode, prog, sg
         case exerciseId = "exercise_id", repsMin = "reps_min", weightKg = "weight_kg", weightLb = "weight_lb"
-        case incKg = "inc_kg", weightSetAt = "weight_set_at"
+        case incKg = "inc_kg", weightSetAt = "weight_set_at", setPlan = "set_plan", setPlanAt = "set_plan_at"
     }
 
     public init(_ e: RoutineExercise, position: Int) {
@@ -94,6 +133,8 @@ public struct RoutineExerciseDTO: Codable, Sendable, Equatable {
         incKg = e.incKg
         sg = e.supersetGroup
         weightSetAt = e.weightSetAt
+        setPlan = e.setPlan?.map { PlannedSetDTO($0) }
+        setPlanAt = e.setPlanAt
     }
 
     /// The plan item; a `weight_lb` that disagrees with `weight_kg` is dropped (`RoutineExercise`'s init).
@@ -101,6 +142,6 @@ public struct RoutineExerciseDTO: Codable, Sendable, Equatable {
         RoutineExercise(id: id, exerciseId: exerciseId, sets: sets, reps: reps, repsMin: repsMin, sec: sec,
                         weightKg: weightKg, weightLb: weightLb, mode: ExerciseMode(rawValue: mode) ?? .reps,
                         policy: prog.flatMap(ProgressionPolicy.init(rawValue:)), incKg: incKg, supersetGroup: sg,
-                        weightSetAt: weightSetAt)
+                        weightSetAt: weightSetAt, setPlan: setPlan?.map(\.domain), setPlanAt: setPlanAt)
     }
 }

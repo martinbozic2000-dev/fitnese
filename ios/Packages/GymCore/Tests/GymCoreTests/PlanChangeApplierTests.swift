@@ -258,4 +258,86 @@ private struct PlanChangeFixture: Decodable {
         let data = try JSONEncoder().encode(Self.plan)
         #expect(try JSONDecoder().decode(PlanState.self, from: data) == Self.plan)
     }
+
+    // MARK: Set plan
+
+    static let benchSets = [
+        PlannedSet(weightKg: 40, reps: 8, warmup: true), PlannedSet(weightKg: 60, reps: 5, warmup: true),
+        PlannedSet(weightKg: 100, reps: 8), PlannedSet(weightKg: 80, reps: 10), PlannedSet(weightKg: 60, reps: 12),
+    ]
+
+    static var benchSetPlan: PlanChange {
+        PlanChange(id: "c1", type: .setPlan, routineId: push, exerciseId: "bench", setPlan: benchSets)
+    }
+
+    @Test func setPlanStoresTheSetsAndBringsTheItemInLine() throws {
+        let out = try apply([Self.benchSetPlan])
+        let item = try #require(bench(out))
+        #expect(item.setPlan == Self.benchSets && item.setPlanAt == Self.now)
+        #expect(item.sets == 3 && item.weightKg == 100 && item.weightSetAt == Self.now)
+        #expect(item.reps == 10 && item.repsMin == 8, "the rep range stays the owner's")
+    }
+
+    @Test func setPlanKeepsTheTopSetsPoundNumber() throws {
+        let pounds = UnitConverter.toKg(225, from: .lb)
+        let sets = [PlannedSet(weightKg: pounds, weightLb: 225, reps: 5), PlannedSet(weightKg: 80, reps: 8)]
+        let out = try apply([PlanChange(id: "c1", type: .setPlan, routineId: Self.push, exerciseId: "bench",
+                                        setPlan: sets)])
+        #expect(bench(out)?.weightKg == pounds && bench(out)?.weightLb == 225 && bench(out)?.sets == 2)
+    }
+
+    @Test func aNewWeightSetCountOrExerciseDropsTheSetPlan() throws {
+        let weight = PlanChange(id: "c2", type: .weight, routineId: Self.push, exerciseId: "bench", weightKg: 90)
+        let weighed = try apply([Self.benchSetPlan, weight])
+        #expect(bench(weighed)?.setPlan == nil && bench(weighed)?.setPlanAt == nil && bench(weighed)?.weightKg == 90)
+        let sets = PlanChange(id: "c2", type: .sets, routineId: Self.push, exerciseId: "bench", sets: 4)
+        let resized = try apply([Self.benchSetPlan, sets])
+        #expect(bench(resized)?.setPlan == nil && bench(resized)?.sets == 4)
+        let swap = PlanChange(id: "c2", type: .swapExercise, routineId: Self.push, exerciseId: "bench",
+                              toExerciseId: "dips")
+        let swapped = try push(try apply([Self.benchSetPlan, swap]))
+        #expect(swapped.exercises.first?.exerciseId == "dips" && swapped.exercises.first?.setPlan == nil)
+    }
+
+    @Test func anotherRepRangeKeepsTheSetPlan() throws {
+        let reps = PlanChange(id: "c2", type: .reps, routineId: Self.push, exerciseId: "bench", reps: 12)
+        let out = try apply([Self.benchSetPlan, reps])
+        #expect(bench(out)?.setPlan == Self.benchSets && bench(out)?.reps == 12)
+    }
+
+    @Test func aSetPlanWithoutSetsOrOutOfRangeThrows() {
+        #expect(throws: PlanApplyError.invalid("c1")) {
+            try apply([PlanChange(id: "c1", type: .setPlan, routineId: Self.push, exerciseId: "bench")])
+        }
+        #expect(throws: PlanApplyError.invalid("c2")) {
+            try apply([PlanChange(id: "c2", type: .setPlan, routineId: Self.push, exerciseId: "bench",
+                                  setPlan: [PlannedSet(weightKg: 40, reps: 8, warmup: true)])])
+        }
+        #expect(throws: PlanApplyError.invalid("c3")) {
+            try apply([PlanChange(id: "c3", type: .setPlan, routineId: Self.push, exerciseId: "bench",
+                                  setPlan: [PlannedSet(weightKg: 600, reps: 8)])])
+        }
+        #expect(throws: PlanApplyError.invalid("c4")) {
+            try apply([PlanChange(id: "c4", type: .setPlan, routineId: Self.push, exerciseId: "bench",
+                                  setPlan: [PlannedSet(weightKg: 60, reps: 0)])])
+        }
+    }
+
+    @Test func aPlanWithASetPlanRoundTripsJSON() throws {
+        let out = try apply([Self.benchSetPlan])
+        let data = try JSONEncoder().encode(out)
+        #expect(try JSONDecoder().decode(PlanState.self, from: data) == out)
+    }
+
+    @Test func aSetPlanAndItsDateGoTogether() {
+        let noDate = RoutineExercise(exerciseId: "bench", sets: 3, reps: 10, setPlan: Self.benchSets)
+        #expect(noDate.setPlan == nil && noDate.setPlanAt == nil)
+        let empty = RoutineExercise(exerciseId: "bench", sets: 3, reps: 10, setPlan: [], setPlanAt: Self.now)
+        #expect(empty.setPlan == nil && empty.setPlanAt == nil)
+        let planned = RoutineExercise(exerciseId: "bench", sets: 3, reps: 10, weightKg: 100, setPlan: Self.benchSets,
+                                      setPlanAt: Self.now)
+        #expect(planned.setPlan == Self.benchSets && planned.setPlanAt == Self.now)
+        #expect(planned.with(fixedWeightKg: 90).setPlan == Self.benchSets, "a weight for today keeps it")
+        #expect(planned.with(weightKg: 90, setAt: Self.now).setPlan == nil, "a new plan weight drops it")
+    }
 }

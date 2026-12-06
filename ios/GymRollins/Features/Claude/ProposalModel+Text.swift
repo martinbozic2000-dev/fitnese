@@ -21,6 +21,7 @@ extension ProposalModel {
             case .routineProg, .exerciseProg, .inc: progressionText
             case .addRoutine, .removeRoutine, .renameRoutine, .pauseRoutine, .week: routineText
             case .today: todayText
+            case .setPlan: setPlanText
             }
         }
 
@@ -113,6 +114,17 @@ extension ProposalModel {
                 let new = change.routineId.map { routineName($0, in: after) } ?? "Rest"
                 return "\(dayName(day)): \(old)\(arrow)\(new)"
             }
+        }
+
+        /// "Bench Press: warm-up 40 kg × 8, 60 kg × 5; then 100 kg × 8, 80 kg × 10" — the next session's sets in order.
+        private var setPlanText: String {
+            let sets = change.setPlan ?? []
+            func list(_ sets: [PlannedSet]) -> String {
+                sets.map { "\(weight($0.weight, unit)) \u{00D7} \($0.reps)" }.joined(separator: ", ")
+            }
+            let warmups = sets.filter(\.warmup)
+            let working = sets.filter { !$0.warmup }
+            return warmups.isEmpty ? "\(name): \(list(working))" : "\(name): warm-up \(list(warmups)); then \(list(working))"
         }
 
         /// "Today (Sat 3 Oct): Home · KB Upper instead of Push + Arms" — against the routine scheduled that weekday.

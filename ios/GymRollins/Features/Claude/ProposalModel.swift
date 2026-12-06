@@ -61,7 +61,7 @@ enum ProposalModel {
         .sets: "Sets", .reps: "Reps", .repsMin: "Reps", .sec: "Time", .weight: "Weight", .cardio: "Cardio",
         .reorder: "Order", .superset: "Superset", .routineProg: "Progression", .exerciseProg: "Progression",
         .inc: "Increment", .addRoutine: "New routine", .renameRoutine: "Rename", .week: "Schedule",
-        .today: "Switch",
+        .today: "Switch", .setPlan: "Sets",
     ]
 
     static func label(_ c: PlanChange) -> String {

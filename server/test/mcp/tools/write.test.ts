@@ -413,3 +413,47 @@ test('change_plan: a swap with weightLb has no weight warning', async () => {
   })
   assertEquals(json(r).warnings, undefined)
 })
+
+test('change_plan: a set-plan is stored with its sets in order, pound-only sets with their exact kg', async () => {
+  const db = new FakeDb(await loadOwnerData())
+  const change: PlanChange = {
+    id: 'c1',
+    type: 'set-plan',
+    routineId: PUSH,
+    exerciseId: '0025',
+    setPlan: [
+      { weightKg: 40, reps: 8, warmup: true },
+      { weightLb: 135, reps: 5, warmup: true },
+      { weightKg: 100, reps: 8 },
+      { weightKg: 80, reps: 10 },
+    ],
+    reason: 'Top set first',
+  }
+  const r = await proposePlanChanges({ db, now: NOW }, { summary: 'Bench: top set first', changes: [change] })
+  assert(!r.isError, r.content[0].text)
+  assertEquals(db.insertedProposals[0]!.changes, [{
+    ...change,
+    setPlan: [
+      { weightKg: 40, reps: 8, warmup: true },
+      { weightLb: 135, weightKg: 135 * 0.45359237, reps: 5, warmup: true },
+      { weightKg: 100, reps: 8 },
+      { weightKg: 80, reps: 10 },
+    ],
+  }])
+})
+
+test('change_plan: a set-plan with only warm-ups or a set without a weight is refused, nothing stored', async () => {
+  const db = new FakeDb(await loadOwnerData())
+  const base = { type: 'set-plan', routineId: PUSH, exerciseId: '0025' } as const
+  const r = await proposePlanChanges({ db, now: NOW }, {
+    summary: 'Bad set plans',
+    changes: [
+      { ...base, id: 'c1', setPlan: [{ weightKg: 40, reps: 8, warmup: true }] },
+      { ...base, id: 'c2', setPlan: [{ reps: 8 }] },
+    ],
+  })
+  assert(r.isError === true, 'refused')
+  const fields = json(r).violations.map((v: { change_id: string; field: string }) => `${v.change_id}::${v.field}`)
+  assertEquals(fields, ['c1::setPlan', 'c2::setPlan[0].weightKg'])
+  assertEquals(db.insertedProposals.length, 0)
+})

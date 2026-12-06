@@ -13,6 +13,8 @@ public enum PlanChangeType: String, Codable, Sendable, CaseIterable {
     case week
     /// A one-off routine for one date (`date`, the owner's yyyy-MM-dd): Today shows it on that date only, like Switch.
     case today
+    /// The next session's sets one by one (`setPlan`): warm-ups and working sets, each with its own weight and reps.
+    case setPlan = "set-plan"
 }
 
 /// One proposed plan edit. Field names are the JSON contract shared with the MCP server.
@@ -41,6 +43,9 @@ public struct PlanChange: Codable, Sendable, Equatable, Identifiable {
     public let paused: Bool?
     /// `today` only: the owner's local date (yyyy-MM-dd) the routine is for.
     public let date: String?
+    /// `set-plan` only: the exercise's next sets in order (the server fills each set's kg from a pound number before it
+    /// stores a change).
+    public let setPlan: [PlannedSet]?
     public let reason: String?
 
     public init(id: String, type: PlanChangeType, routineId: String? = nil, exerciseId: String? = nil,
@@ -48,7 +53,7 @@ public struct PlanChange: Codable, Sendable, Equatable, Identifiable {
                 repsMin: Int? = nil, sec: Int? = nil, weightKg: Double? = nil, weightLb: Double? = nil,
                 minutes: Double? = nil, speed: Double? = nil, incKg: Double? = nil, policy: ProgressionPolicy? = nil,
                 position: Int? = nil, name: String? = nil, weekday: Int? = nil, paused: Bool? = nil,
-                date: String? = nil, reason: String? = nil) {
+                date: String? = nil, setPlan: [PlannedSet]? = nil, reason: String? = nil) {
         self.id = id
         self.type = type
         self.routineId = routineId
@@ -70,12 +75,13 @@ public struct PlanChange: Codable, Sendable, Equatable, Identifiable {
         self.weekday = weekday
         self.paused = paused
         self.date = date
+        self.setPlan = setPlan
         self.reason = reason
     }
 
     enum CodingKeys: String, CodingKey {
         case id, type, routineId, exerciseId, toExerciseId, withExerciseId, sets, reps, repsMin, sec, weightKg, weightLb
-        case minutes, speed, incKg, policy, position, name, weekday, paused, date, reason
+        case minutes, speed, incKg, policy, position, name, weekday, paused, date, setPlan, reason
     }
 
     /// Decodes through the init, so a `weightLb` that disagrees with `weightKg` is dropped.
@@ -103,6 +109,7 @@ public struct PlanChange: Codable, Sendable, Equatable, Identifiable {
             weekday: try c.decodeIfPresent(Int.self, forKey: .weekday),
             paused: try c.decodeIfPresent(Bool.self, forKey: .paused),
             date: try c.decodeIfPresent(String.self, forKey: .date),
+            setPlan: try c.decodeIfPresent([PlannedSet].self, forKey: .setPlan),
             reason: try c.decodeIfPresent(String.self, forKey: .reason)
         )
     }
@@ -190,4 +197,6 @@ public enum PlanChangeLimits {
     public static let position = 0...(DomainLimits.routineExercisesMax - 1)
     /// How many days after the owner's date a `today` change may be for (0 = today).
     public static let todayDaysAhead = 0...7
+    /// Warm-up sets a `set-plan` may carry; its working sets are bounded by `sets` (1–10).
+    public static let setPlanWarmups = 0...5
 }

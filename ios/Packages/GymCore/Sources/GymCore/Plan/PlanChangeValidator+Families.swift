@@ -249,6 +249,30 @@ extension PlanChangeChecker {
     }
 }
 
+// MARK: - Set plan (the next session's sets one by one, on an existing routine exercise)
+
+extension PlanChangeChecker {
+    /// `setPlan` must hold 1–10 working sets and at most 5 warm-ups, each with reps and a weight in range (a pound
+    /// number too, when given). Violations name the set by its position: `setPlan[0].reps`.
+    func checkSetPlan() {
+        _ = inRoutine(change.exerciseId, "exerciseId")
+        guard let plan = require(change.setPlan, "setPlan") else { return }
+        let working = plan.filter { !$0.warmup }.count
+        let sets = PlanChangeLimits.sets
+        if !sets.contains(working) {
+            fail("setPlan", "Must have \(sets.lowerBound)–\(sets.upperBound) working sets")
+        }
+        if plan.count - working > PlanChangeLimits.setPlanWarmups.upperBound {
+            fail("setPlan", "At most \(PlanChangeLimits.setPlanWarmups.upperBound) warm-up sets")
+        }
+        for (index, set) in plan.enumerated() {
+            range(set.reps, "setPlan[\(index)].reps", PlanChangeLimits.reps)
+            range(set.weightKg, "setPlan[\(index)].weightKg", PlanChangeLimits.weightKg)
+            range(set.weightLb, "setPlan[\(index)].weightLb", PlanChangeLimits.weightLb, required: false)
+        }
+    }
+}
+
 // MARK: - Routine edits (whole-routine management)
 
 extension PlanChangeChecker {

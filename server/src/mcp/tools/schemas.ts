@@ -42,9 +42,25 @@ export const CHANGE_FIELDS: Record<PlanChangeType, string> = {
     "routineId (existing and not paused, or added earlier in this proposal), date (YYYY-MM-DD, the owner's local " +
     'date, today up to 7 days ahead): the owner trains that routine on that date only, instead of the scheduled ' +
     'one; the weekly schedule is unchanged and the next day is back to normal',
+  'set-plan':
+    "routineId, exerciseId, setPlan: the exercise's next sets in the order done, each { reps 1–100, weightLb 0–1100 " +
+    'when the owner uses lb, else weightKg 0–500 (0 for bodyweight), warmup: true for a warm-up set }; 1–10 working ' +
+    'sets and at most 5 warm-ups. Use it when sets differ from each other (warm-ups, a top set first, lighter sets ' +
+    'after): the next workout of that exercise starts with exactly these sets, and from then on the app builds each ' +
+    'session from the one before, so the shape carries on by itself. It also sets the exercise\'s set count and ' +
+    'weight (the heaviest working set); a later sets or weight change replaces it. An app from before this change ' +
+    'type leaves it waiting until the owner updates the app',
 }
 
 const changeTypes = Object.keys(CHANGE_FIELDS) as [PlanChangeType, ...PlanChangeType[]]
+
+/** One set of a set-plan change. Ranges and the set counts are checked by the shared validator. */
+const plannedSet = z.object({
+  weightKg: z.number().optional().describe('kg; 0 for bodyweight'),
+  weightLb: z.number().optional().describe("The weight in pounds: use it when the owner's unit is lb"),
+  reps: z.number().int(),
+  warmup: z.boolean().optional().describe('true for a warm-up set. Default false'),
+})
 
 export const planChangeSchema = z.object({
   id: ref.describe('Unique within this proposal, e.g. "c1"'),
@@ -68,6 +84,7 @@ export const planChangeSchema = z.object({
   weekday: z.number().int().optional(),
   paused: z.boolean().optional(),
   date: z.string().min(10).max(10).optional().describe("today only: YYYY-MM-DD, the owner's local date"),
+  setPlan: z.array(plannedSet).max(15).optional().describe("set-plan only: the exercise's next sets, in order"),
   reason: z.string().max(300).optional().describe('Why — shown to the owner next to the change'),
 })
 

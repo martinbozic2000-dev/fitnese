@@ -31,8 +31,22 @@ export type PlanChangeType =
   | 'pause-routine'
   | 'week'
   | 'today'
+  | 'set-plan'
 
 export type ProgressionPolicy = 'off' | 'linear' | 'greyskull' | 'double' | 'time'
+
+/**
+ * One set of a `set-plan` change: a warm-up or a working set with its own weight and reps. Mirrors PlannedSet (Swift,
+ * Routine.swift).
+ */
+export interface PlannedSet {
+  weightKg?: number
+  /** The weight in pounds; with `weightKg`, the two must agree. */
+  weightLb?: number
+  reps: number
+  /** true for a warm-up set; a working set otherwise. */
+  warmup?: boolean
+}
 
 /** One proposed plan edit. Field names are the JSON contract shared with the MCP server and the app. */
 export interface PlanChange {
@@ -59,6 +73,8 @@ export interface PlanChange {
   paused?: boolean
   /** `today` only: the owner's local date (YYYY-MM-DD) the one-off routine is for. */
   date?: string
+  /** `set-plan` only: the exercise's next sets, in the order done. */
+  setPlan?: PlannedSet[]
   reason?: string
 }
 
@@ -111,6 +127,8 @@ export const PlanChangeLimits = {
   position: { min: 0, max: DomainLimits.routineExercisesMax - 1 },
   /** How many days after the owner's date a `today` change may be for (0 = today). */
   todayDaysAhead: { min: 0, max: 7 },
+  /** Warm-up sets a `set-plan` may carry; its working sets are bounded by `sets` (1–10). */
+  setPlanWarmups: { min: 0, max: 5 },
 } as const
 type Bounds = { readonly min: number; readonly max: number }
 
@@ -514,6 +532,46 @@ class PlanChangeChecker {
     }
   }
 
+  // ---- Set plan (the next session's sets one by one, on an existing routine exercise) ------------------------
+
+  /**
+   * `setPlan` must hold 1–10 working sets and at most 5 warm-ups, each with reps and a weight in range: weightKg
+   * and/or weightLb, the same weight when both are given. Violations name the set by its position:
+   * `setPlan[0].reps`.
+   */
+  checkSetPlan(): void {
+    const c = this.change
+    this.inRoutine(c.exerciseId, 'exerciseId')
+    const plan = this.requireField(c.setPlan, 'setPlan')
+    if (isNil(plan)) return
+    if (!Array.isArray(plan)) {
+      this.fail('setPlan', 'Must be a list of sets')
+      return
+    }
+    const working = plan.filter((s) => s?.warmup !== true).length
+    const sets = PlanChangeLimits.sets
+    if (working < sets.min || working > sets.max) {
+      this.fail('setPlan', `Must have ${sets.min}–${sets.max} working sets`)
+    }
+    if (plan.length - working > PlanChangeLimits.setPlanWarmups.max) {
+      this.fail('setPlan', `At most ${PlanChangeLimits.setPlanWarmups.max} warm-up sets`)
+    }
+    plan.forEach((set, index) => {
+      const at = `setPlan[${index}]`
+      this.range(set?.reps, `${at}.reps`, PlanChangeLimits.reps)
+      this.range(set?.weightLb, `${at}.weightLb`, PlanChangeLimits.weightLb, false)
+      this.range(set?.weightKg, `${at}.weightKg`, PlanChangeLimits.weightKg, isNil(set?.weightLb))
+      if (!Number.isFinite(set?.weightKg) || !Number.isFinite(set?.weightLb)) return
+      const disagreement = weightDisagreement(
+        set.weightKg as number,
+        set.weightLb as number,
+        `${at}.weightKg`,
+        `${at}.weightLb`,
+      )
+      if (disagreement !== null) this.fail(`${at}.weightLb`, disagreement)
+    })
+  }
+
   // ---- Routine edits (whole-routine management) ------------------------------------------------------------
 
   checkRoutineEdit(): void {
@@ -627,6 +685,9 @@ function check(
     case 'today':
       checker.checkToday(options)
       break
+    case 'set-plan':
+      checker.checkSetPlan()
+      break
   }
   return [checker.violations, checker.violations.length === 0 ? checker.routines : routines]
 }
@@ -687,7 +748,15 @@ export function validateProposal(
  * the kg the app does its maths with is never missing. A change with both keeps both. Returns new objects.
  */
 export function withWeightKg(changes: readonly PlanChange[]): PlanChange[] {
-  return changes.map((c) =>
-    isNil(c.weightKg) && typeof c.weightLb === 'number' ? { ...c, weightKg: kgFromLb(c.weightLb) } : c
-  )
+  return changes.map((c) => {
+    const filled = isNil(c.weightKg) && typeof c.weightLb === 'number' ? { ...c, weightKg: kgFromLb(c.weightLb) } : c
+    if (!Array.isArray(filled.setPlan)) return filled
+    // A set plan's sets the same way: the app reads each set's kg.
+    return {
+      ...filled,
+      setPlan: filled.setPlan.map((s) =>
+        isNil(s.weightKg) && typeof s.weightLb === 'number' ? { ...s, weightKg: kgFromLb(s.weightLb) } : s
+      ),
+    }
+  })
 }

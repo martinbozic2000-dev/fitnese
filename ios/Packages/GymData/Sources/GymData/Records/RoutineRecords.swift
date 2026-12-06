@@ -47,11 +47,15 @@ public final class RoutineExerciseRecord {
     public var policyRaw: String?
     public var incKg: Double?
     public var supersetGroup: String?
+    /// The item's set plan (`RoutineExercise.setPlan`) as JSON, and when it was written; nil without one and for rows
+    /// written before it existed. Optionals with no default, so the store migrates lightweight.
+    public var setPlanData: Data?
+    public var setPlanAt: Date?
     public var routine: RoutineRecord?
 
     public init(id: UUID, exerciseId: String, position: Int, sets: Int, reps: Int, repsMin: Int?, sec: Int?,
                 weightKg: Double?, weightLb: Double? = nil, weightSetAt: Date?, modeRaw: String, policyRaw: String?,
-                incKg: Double?, supersetGroup: String?) {
+                incKg: Double?, supersetGroup: String?, setPlanData: Data? = nil, setPlanAt: Date? = nil) {
         self.id = id
         self.exerciseId = exerciseId
         self.position = position
@@ -66,6 +70,8 @@ public final class RoutineExerciseRecord {
         self.policyRaw = policyRaw
         self.incKg = incKg
         self.supersetGroup = supersetGroup
+        self.setPlanData = setPlanData
+        self.setPlanAt = setPlanAt
     }
 }
 

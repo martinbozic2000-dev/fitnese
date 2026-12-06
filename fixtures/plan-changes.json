@@ -185,6 +185,53 @@
         ]
       },
       "violations": [ { "changeId": "c2", "field": "routineId" }, { "changeId": "c4", "field": "date" } ]
+    },
+    {
+      "name": "set-plan: warm-ups, then the top set first and two lighter sets",
+      "proposal": {
+        "summary": "Bench: the top set first, after warm-ups",
+        "changes": [
+          { "id": "c1", "type": "set-plan", "routineId": "push", "exerciseId": "bench", "setPlan": [
+            { "weightKg": 40, "reps": 8, "warmup": true }, { "weightKg": 60, "reps": 5, "warmup": true },
+            { "weightKg": 100, "reps": 8 }, { "weightKg": 80, "reps": 10, "warmup": false },
+            { "weightKg": 0, "reps": 12 }
+          ] }
+        ]
+      },
+      "violations": []
+    },
+    {
+      "name": "set-plan: missing sets, set counts, values out of range and an exercise outside the routine",
+      "proposal": {
+        "summary": "Bad set plans",
+        "changes": [
+          { "id": "c1", "type": "set-plan", "routineId": "push", "exerciseId": "bench" },
+          { "id": "c2", "type": "set-plan", "routineId": "push", "exerciseId": "bench", "setPlan": [] },
+          { "id": "c3", "type": "set-plan", "routineId": "push", "exerciseId": "bench", "setPlan": [
+            { "weightKg": 40, "reps": 8, "warmup": true }
+          ] },
+          { "id": "c4", "type": "set-plan", "routineId": "push", "exerciseId": "bench", "setPlan": [
+            { "weightKg": 20, "reps": 5, "warmup": true }, { "weightKg": 20, "reps": 5, "warmup": true }, { "weightKg": 20, "reps": 5, "warmup": true }, { "weightKg": 20, "reps": 5, "warmup": true }, { "weightKg": 20, "reps": 5, "warmup": true }, { "weightKg": 20, "reps": 5, "warmup": true }, { "weightKg": 60, "reps": 8 }
+          ] },
+          { "id": "c5", "type": "set-plan", "routineId": "push", "exerciseId": "bench", "setPlan": [
+            { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }, { "weightKg": 60, "reps": 8 }
+          ] },
+          { "id": "c6", "type": "set-plan", "routineId": "push", "exerciseId": "bench", "setPlan": [
+            { "weightKg": 600, "reps": 8 }, { "weightKg": 60, "reps": 0 }, { "weightKg": -1, "reps": 101 }
+          ] },
+          { "id": "c7", "type": "set-plan", "routineId": "push", "exerciseId": "leg-extension", "setPlan": [
+            { "weightKg": 50, "reps": 12 }
+          ] }
+        ]
+      },
+      "violations": [
+        { "changeId": "c1", "field": "setPlan" }, { "changeId": "c2", "field": "setPlan" },
+        { "changeId": "c3", "field": "setPlan" }, { "changeId": "c4", "field": "setPlan" },
+        { "changeId": "c5", "field": "setPlan" },
+        { "changeId": "c6", "field": "setPlan[0].weightKg" }, { "changeId": "c6", "field": "setPlan[1].reps" },
+        { "changeId": "c6", "field": "setPlan[2].weightKg" }, { "changeId": "c6", "field": "setPlan[2].reps" },
+        { "changeId": "c7", "field": "exerciseId" }
+      ]
     }
   ]
 }

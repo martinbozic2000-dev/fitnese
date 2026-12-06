@@ -202,7 +202,7 @@ extension RoutineExercise {
         RoutineExercise(id: newId, exerciseId: exerciseId, sets: sets, reps: reps, repsMin: repsMin, sec: sec,
                         weightKg: weightKg, weightLb: weightLb, mode: mode, policy: policy, incKg: incKg,
                         supersetGroup: supersetGroup, weightSetAt: weightSetAt, fixedWeightKg: fixedWeightKg,
-                        fixedWeightLb: fixedWeightLb)
+                        fixedWeightLb: fixedWeightLb, setPlan: setPlan, setPlanAt: setPlanAt)
     }
 }
 

@@ -4,7 +4,13 @@
 import fixtureText from '../../../fixtures/plan-changes.json?raw'
 import { test } from 'vitest'
 import { assertEquals } from '../assert.ts'
-import { type PlanChange, type PlanProposal, type PlanSnapshot, validateProposal } from '../../src/shared/plan-validation.ts'
+import {
+  type PlanChange,
+  type PlanProposal,
+  type PlanSnapshot,
+  validateProposal,
+  withWeightKg,
+} from '../../src/shared/plan-validation.ts'
 
 interface FixtureViolation {
   changeId: string | null
@@ -124,4 +130,51 @@ test('today: a routine paused in the snapshot is refused; one resumed earlier in
     today: '2026-09-26',
   })
   assertEquals(resumed, [])
+})
+
+// ---- set-plan: what the shared fixture can't carry (the Swift model needs every set's kg, so pound-only sets and
+// kg/lb disagreements are checked on the server only) -------------------------------------------------------------
+
+function setPlanViolations(setPlan: unknown): string[] {
+  const change = { id: 's1', type: 'set-plan', routineId: 'push', exerciseId: 'bench', setPlan } as PlanChange
+  return validateProposal({ summary: 'x', changes: [change] }, fixture.plan, () => true)
+    .map((v) => `${v.field}: ${v.message}`)
+}
+
+test('set-plan: a set may give its weight in pounds alone, and needs one of the two', () => {
+  assertEquals(setPlanViolations([{ weightLb: 45, reps: 8, warmup: true }, { weightLb: 225, reps: 8 }]), [])
+  assertEquals(setPlanViolations([{ weightKg: 20.41, weightLb: 45, reps: 8 }]), [])
+  assertEquals(setPlanViolations([{ reps: 8 }]), ['setPlan[0].weightKg: Required for set-plan'])
+  assertEquals(setPlanViolations([{ weightLb: 1101, reps: 8 }]), ['setPlan[0].weightLb: Must be 0–1100'])
+})
+
+test('set-plan: a kg and a pound number that are different weights are refused, naming the set', () => {
+  const got = setPlanViolations([{ weightKg: 100, reps: 8 }, { weightKg: 20.3, weightLb: 45, reps: 8 }])
+  assertEquals(got.length, 1)
+  assertEquals(got[0]!.startsWith('setPlan[1].weightLb: setPlan[1].weightKg and setPlan[1].weightLb are different'), true)
+})
+
+test('set-plan: not a list, a set that is not an object, and reps that are not a number', () => {
+  assertEquals(setPlanViolations('3x8'), ['setPlan: Must be a list of sets'])
+  assertEquals(setPlanViolations([null]), [
+    'setPlan[0].reps: Required for set-plan',
+    'setPlan[0].weightKg: Required for set-plan',
+  ])
+  assertEquals(setPlanViolations([{ weightKg: 60, reps: Number.NaN }]), ['setPlan[0].reps: Must be 1–100'])
+})
+
+test('set-plan: withWeightKg fills each pound-only set with its exact kg and leaves the others', () => {
+  const change: PlanChange = {
+    id: 's1',
+    type: 'set-plan',
+    routineId: 'push',
+    exerciseId: 'bench',
+    setPlan: [{ weightLb: 45, reps: 8, warmup: true }, { weightKg: 100, reps: 8 }, { weightKg: 20.41, weightLb: 45, reps: 5 }],
+  }
+  assertEquals(withWeightKg([change])[0]!.setPlan, [
+    { weightLb: 45, weightKg: 45 * 0.45359237, reps: 8, warmup: true },
+    { weightKg: 100, reps: 8 },
+    { weightKg: 20.41, weightLb: 45, reps: 5 },
+  ])
+  assertEquals(change.setPlan![0], { weightLb: 45, reps: 8, warmup: true })
 })

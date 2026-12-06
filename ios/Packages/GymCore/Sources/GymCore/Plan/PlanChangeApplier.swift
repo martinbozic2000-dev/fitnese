@@ -104,7 +104,7 @@ struct PlanDraft {
             let r = try routineIndex(c)
             routines[r].exercises.remove(at: try exerciseIndex(c, in: r))
         case .swapExercise: try swapExercise(c, now: now, mode: mode)
-        case .sets, .reps, .repsMin, .sec, .weight, .cardio, .inc, .exerciseProg:
+        case .sets, .reps, .repsMin, .sec, .weight, .cardio, .inc, .exerciseProg, .setPlan:
             try editExercise(c, now: now)
         case .reorder: try reorder(c)
         case .superset: try superset(c)

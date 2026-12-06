@@ -77,6 +77,8 @@ public struct PlanChangeValidator: Sendable {
             checker.checkExerciseEdit()
         case .sets, .reps, .repsMin, .sec, .weight, .cardio, .reorder, .superset, .routineProg, .exerciseProg, .inc:
             checker.checkValueEdit()
+        case .setPlan:
+            checker.checkSetPlan()
         case .addRoutine, .removeRoutine, .renameRoutine, .pauseRoutine:
             checker.checkRoutineEdit()
         case .week:

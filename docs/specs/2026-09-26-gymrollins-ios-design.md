@@ -145,9 +145,21 @@ per-tool checks (§5 MCP server).
 
 **Plan change types** (closed list, from opengym plus `weight`): `add-exercise`, `remove-exercise`, `swap-exercise`,
 `sets`, `reps`, `repsMin`, `sec`, `weight`, `cardio`, `reorder`, `superset`, `routine-prog`, `exercise-prog`, `inc`,
-`add-routine`, `remove-routine`, `rename-routine`, `pause-routine`, `week`, `today`. Limits: 25 changes per proposal,
-7 routines, 20 exercises per routine. `PlanChangeValidator` (Swift) and `_shared/plan-validation.ts` (TS) implement
-the same rules and share one JSON fixture suite.
+`add-routine`, `remove-routine`, `rename-routine`, `pause-routine`, `week`, `today`, `set-plan`. Limits: 25 changes per
+proposal, 7 routines, 20 exercises per routine. `PlanChangeValidator` (Swift) and `_shared/plan-validation.ts` (TS)
+implement the same rules and share one JSON fixture suite.
+
+> **`set-plan` (the next session's sets one by one):** `routineId` + `exerciseId` + `setPlan`, the sets in the order
+> done, each `{ weightKg | weightLb, reps, warmup }`. Rules: 1–10 working sets, at most 5 warm-ups
+> (`PlanChangeLimits.setPlanWarmups`), reps 1–100, weight 0–500 kg. For sets that differ from each other (warm-ups, a
+> top set first, lighter sets after), which `sets` + `weight` can't say. Applying it stores the sets on the routine
+> item (`RoutineExercise.setPlan`, stamped `setPlanAt`) and brings the item's own numbers in line: the working set
+> count, and the heaviest working weight as the plan weight. `SessionPlanner` starts the next workout of that
+> exercise with exactly these sets while no session of it is newer than `setPlanAt`; after that session the app
+> builds on what was logged (`RampProgression`), so the shape carries on by itself and the plan is used once. A later
+> `sets` or `weight` change, a swap, or the owner's own edit of the item drops it. It syncs inside the routine's
+> `exercises` JSON (`set_plan`, `set_plan_at`; no column), and `get_plan` shows it as `planned_sets`. An app from
+> before it skips the change as malformed and leaves it pending.
 
 > **`today` (one-off routine for a date):** `routineId` + `date` (yyyy-MM-dd, the owner's local date). Applying it
 > does what Today → Switch does, for that date only: the week schedule is untouched and the next day is back to
