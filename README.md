@@ -206,6 +206,13 @@ Crown adjusts weight by the phone's plate/dumbbell increment, and reps), +30s / 
 start today's workout. The watch's `HKWorkoutSession` saves the Health workout (heart rate, measured energy) and the
 phone then doesn't export its own copy — one Health workout per workout.
 
+**Counted reps.** While the session runs, the watch counts the reps of the set just done from the wrist's motion
+(`RepCounter` in GymWatchLink: gravity and acceleration at rep speeds, a repeating stretch, the peaks along its main
+direction) and offers them on the set's card in place of the planned ones, marked with a small wave. It only
+suggests: ✓ logs what the card shows, and a tap opens the editor to correct it. On the owner's first two recorded
+workouts (33 sets) it was within one rep on about three sets of four; the recordings themselves stay out of the repo,
+so its tests run on made-up motion.
+
 **Install on the watch** (needs Xcode signed in with the team's Apple ID, and the watchOS platform installed in Xcode →
 Settings → Components — ~5 GB, required to deploy to any watch):
 

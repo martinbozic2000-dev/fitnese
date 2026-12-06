@@ -1,0 +1,228 @@
+import Foundation
+import Testing
+@testable import GymWatchLink
+
+/// Made-up motion: the owner's recordings stay out of the repo (personal data), so the counter is tested on stretches
+/// built from the shapes seen in them — reps as smooth swings of the wrist, rests, pauses, one-off movements.
+enum MotionPart {
+    /// The wrist held still.
+    case rest(Double)
+    /// `count` reps, `period` seconds each: the wrist turns by `size` g and back, with a push along it.
+    case reps(Int, period: Double, size: Double = 0.8)
+    /// One movement that isn't a rep (reaching for the handle, re-racking): a turn that stays.
+    case move(Double, size: Double = 0.6)
+}
+
+enum MadeUpMotion {
+    static let rate = RepSampleBuffer.keptRate
+
+    /// Six channels (gravity x y z, acceleration x y z) at 12.5 Hz.
+    static func channels(_ parts: [MotionPart]) -> [[Double]] {
+        var turn: [Double] = [] // how far the wrist is turned, in g along x
+        var push: [Double] = []
+        var level = 0.0
+        for part in parts {
+            switch part {
+            case .rest(let seconds):
+                let count = Int(seconds * rate)
+                turn += [Double](repeating: level, count: count)
+                push += [Double](repeating: 0, count: count)
+            case .reps(let reps, let period, let size):
+                let count = Int(Double(reps) * period * rate)
+                for index in 0..<count {
+                    let phase = 2 * Double.pi * Double(index) / (period * rate)
+                    turn.append(level + size * 0.5 * (1 - cos(phase)))
+                    push.append(0.15 * size * sin(phase))
+                }
+            case .move(let seconds, let size):
+                let count = Int(seconds * rate)
+                for index in 0..<count {
+                    let phase = Double.pi * Double(index) / Double(count)
+                    turn.append(level + size * 0.5 * (1 - cos(phase)))
+                    push.append(0.1 * size * sin(phase))
+                }
+                level += size
+            }
+        }
+        // A little unevenness, the same every run: a real wrist is never perfectly still.
+        let wobble = turn.indices.map { 0.004 * sin(Double($0) * 0.731) + 0.003 * sin(Double($0) * 0.173) }
+        let x = zip(turn, wobble).map { max(-1, min(1, $0 + $1)) }
+        let z = x.map { -(max(0, 1 - $0 * $0)).squareRoot() }
+        let y = wobble.map { $0 * 0.5 }
+        return [x, y, z, push, wobble, push.map { $0 * 0.5 }]
+    }
+
+    static func lastSet(_ parts: [MotionPart]) -> RepGroup? {
+        RepCounter.lastSet(channels: channels(parts), rate: rate)
+    }
+}
+
+@Suite struct RepCounterTests {
+    @Test func countsTheRepsOfASet() throws {
+        for reps in [5, 8, 10, 15, 20] {
+            let group = try #require(MadeUpMotion.lastSet([.rest(20), .reps(reps, period: 2), .rest(12)]))
+            #expect(group.reps == reps, "\(reps) reps of 2 s")
+            #expect(abs(group.period - 2) < 0.2)
+        }
+    }
+
+    @Test func countsSlowAndFastReps() throws {
+        for period in [1.5, 2.5, 3.2, 4.0] {
+            let group = try #require(MadeUpMotion.lastSet([.rest(15), .reps(9, period: period), .rest(10)]))
+            #expect(group.reps == 9, "9 reps of \(period) s")
+        }
+    }
+
+    @Test func countsSmallMovementsToo() throws {
+        // A pulldown or a bench press hardly turns the wrist.
+        let group = try #require(MadeUpMotion.lastSet([.rest(15), .reps(9, period: 2.2, size: 0.15), .rest(10)]))
+        #expect(group.reps == 9)
+    }
+
+    @Test func tellsWhereTheSetWas() throws {
+        let group = try #require(MadeUpMotion.lastSet([.rest(30), .reps(10, period: 2), .rest(15)]))
+        #expect(group.start > 28 && group.start < 34)
+        #expect(group.end > 46 && group.end < 52)
+    }
+
+    @Test func aShortPauseInTheSetIsCrossed() throws {
+        // Four reps, a breath, the rest of the set (the owner's v-bar pushdowns).
+        let group = try #require(MadeUpMotion.lastSet([.rest(15), .reps(4, period: 2), .rest(4), .reps(12, period: 2),
+                                                       .rest(10)]))
+        #expect(group.reps == 16)
+    }
+
+    @Test func theLastOfTwoSetsCounts() throws {
+        // One-arm exercises: the other arm first, then the watch's arm.
+        let group = try #require(MadeUpMotion.lastSet([.rest(10), .reps(12, period: 2), .rest(40),
+                                                       .reps(7, period: 2.4), .rest(10)]))
+        #expect(group.reps == 7)
+        #expect(group.start > 70)
+    }
+
+    @Test func settingUpAndLettingGoAreNotReps() throws {
+        let group = try #require(MadeUpMotion.lastSet([.rest(10), .move(1.5), .rest(2), .reps(10, period: 2), .rest(2),
+                                                       .move(1.5, size: -0.6), .rest(10)]))
+        #expect(group.reps == 10)
+    }
+
+    @Test func fewerThanFourRepsAreNotOffered() {
+        #expect(MadeUpMotion.lastSet([.rest(20), .reps(3, period: 2), .rest(20)]) == nil)
+    }
+
+    @Test func aStillWristCountsNothing() {
+        #expect(MadeUpMotion.lastSet([.rest(60)]) == nil)
+        #expect(RepCounter.groups(channels: MadeUpMotion.channels([.rest(60)]), rate: MadeUpMotion.rate).isEmpty)
+    }
+
+    @Test func oneOffMovementsCountNothing() {
+        #expect(MadeUpMotion.lastSet([.rest(10), .move(2), .rest(15), .move(1.5, size: -0.4), .rest(20)]) == nil)
+    }
+
+    @Test func tooLittleMotionOrTheWrongShapeCountsNothing() {
+        #expect(RepCounter.groups(channels: [], rate: 12.5).isEmpty)
+        #expect(RepCounter.groups(channels: MadeUpMotion.channels([.rest(4)]), rate: MadeUpMotion.rate).isEmpty)
+        var uneven = MadeUpMotion.channels([.rest(30)])
+        uneven[2].removeLast()
+        #expect(RepCounter.groups(channels: uneven, rate: MadeUpMotion.rate).isEmpty)
+        #expect(RepCounter.groups(channels: MadeUpMotion.channels([.rest(30)]), rate: 0).isEmpty)
+    }
+
+    @Test func theSameMotionAlwaysCountsTheSame() {
+        let parts: [MotionPart] = [.rest(12), .reps(11, period: 1.9), .rest(9)]
+        #expect(MadeUpMotion.lastSet(parts) == MadeUpMotion.lastSet(parts))
+    }
+}
+
+@Suite struct RepSignalTests {
+    @Test func peaksAreLocalMaximaAFlatTopOnce() {
+        #expect(RepSignal.peaks([0, 1, 0, 2, 2, 2, 0, 1, 3], distance: 1) == [1, 4])
+        #expect(RepSignal.peaks([3, 2, 1], distance: 1).isEmpty)
+    }
+
+    @Test func ofTwoClosePeaksTheHigherStays() {
+        #expect(RepSignal.peaks([0, 1, 0, 3, 0, 1, 0, 0, 0, 2, 0], distance: 3) == [3, 9])
+    }
+
+    @Test func prominenceIsTheHeightAboveTheHigherFoot() {
+        let values: [Double] = [0, 5, 2, 4, 1, 6, 0]
+        #expect(RepSignal.prominence(values, at: 3, span: 100) == 2) // 4 above the 2 on its left
+        #expect(RepSignal.prominence(values, at: 1, span: 100) == 4) // 5 above the 1 before the higher 6
+        #expect(RepSignal.prominence(values, at: 5, span: 100) == 6)
+        #expect(RepSignal.prominence(values, at: 5, span: 2) == 5)   // looking one sample each way only
+    }
+
+    @Test func bandPassKeepsRepSpeedsAndDropsTheRest() {
+        let rate = 12.5
+        func size(of frequency: Double) -> Double {
+            let wave = (0..<1_000).map { 1 + sin(2 * Double.pi * frequency * Double($0) / rate) }
+            let out = RepSignal.bandPass(wave, rate: rate, low: 0.08, high: 1.5)
+            return out[300..<700].map(abs).max() ?? 0
+        }
+        #expect(size(of: 0.5) > 0.9)   // a 2 s rep passes whole
+        #expect(size(of: 4) < 0.1)     // shaking doesn't
+        #expect(size(of: 0.005) < 0.1) // nor a slow change of posture
+        let still = RepSignal.bandPass([Double](repeating: 1, count: 500), rate: rate, low: 0.08, high: 1.5)
+        #expect(still.map(abs).max() ?? 1 < 1e-9, "a wrist resting at 1 g gives nothing, also at the ends")
+    }
+
+    @Test func mainDirectionIsWhereTheMotionIs() {
+        let wave = (0..<200).map { sin(Double($0) * 0.3) }
+        let x = [wave.map { $0 * 0.6 }, wave.map { $0 * 0.8 }, [Double](repeating: 0.2, count: 200)]
+        let direction = RepSignal.mainDirection(x, range: 0..<200)
+        #expect(abs(abs(direction[0]) - 0.6) < 1e-6)
+        #expect(abs(abs(direction[1]) - 0.8) < 1e-6)
+        #expect(abs(direction[2]) < 1e-6)
+    }
+
+    @Test func medianOfNothingIsZero() {
+        #expect(RepSignal.median([]) == 0)
+        #expect(RepSignal.median([3, 1, 2]) == 2)
+        #expect(RepSignal.median([4, 1, 2, 3]) == 2.5)
+    }
+}
+
+@Suite struct RepSampleBufferTests {
+    func vector(_ value: Double) -> MotionVector { MotionVector(x: value, y: value, z: value) }
+
+    @Test func everyFourSamplesBecomeTheirMean() {
+        let buffer = RepSampleBuffer(sampleRate: 50, seconds: 10)
+        #expect(buffer.rate == 12.5)
+        for value in [1.0, 2, 3, 4, 10, 10, 10, 10, 99] { buffer.append(acceleration: vector(value), gravity: vector(-value)) }
+        let latest = buffer.latest(seconds: 10)
+        #expect(latest.count == RepCounter.channelCount)
+        #expect(latest[0] == [-2.5, -10]) // gravity first
+        #expect(latest[3] == [2.5, 10])   // then acceleration; the ninth sample waits for three more
+    }
+
+    @Test func keepsTheNewestAndForgetsTheOldest() {
+        let buffer = RepSampleBuffer(sampleRate: 12.5, seconds: 0.8) // ten rows
+        for value in 0..<25 { buffer.append(acceleration: vector(Double(value)), gravity: vector(0)) }
+        #expect(buffer.latest(seconds: 100)[3] == (15..<25).map(Double.init))
+        #expect(buffer.latest(seconds: 0.32)[3] == [21, 22, 23, 24])
+        #expect(buffer.latest(seconds: 0)[3].isEmpty)
+    }
+
+    @Test func resetEmptiesItAndSamplesThatAreNotNumbersAreDropped() {
+        let buffer = RepSampleBuffer(sampleRate: 12.5, seconds: 10)
+        buffer.append(acceleration: vector(1), gravity: vector(1))
+        buffer.append(acceleration: vector(.nan), gravity: vector(1))
+        #expect(buffer.latest(seconds: 10)[0] == [1])
+        buffer.reset()
+        #expect(buffer.latest(seconds: 10)[0].isEmpty)
+    }
+
+    @Test func countsASetFedSampleBySample() throws {
+        // The whole path of the watch: 50 Hz samples in, the set's reps out.
+        let buffer = RepSampleBuffer()
+        let channels = MadeUpMotion.channels([.rest(20), .reps(10, period: 2), .rest(8)])
+        for index in channels[0].indices {
+            for _ in 0..<4 { // each kept row stands for four samples
+                buffer.append(acceleration: MotionVector(x: channels[3][index], y: channels[4][index], z: channels[5][index]),
+                              gravity: MotionVector(x: channels[0][index], y: channels[1][index], z: channels[2][index]))
+            }
+        }
+        let group = try #require(RepCounter.lastSet(channels: buffer.latest(seconds: 180), rate: buffer.rate))
+        #expect(group.reps == 10)
+    }
+}

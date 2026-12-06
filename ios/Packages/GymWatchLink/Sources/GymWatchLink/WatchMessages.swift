@@ -179,6 +179,11 @@ public struct WatchWorkout: Codable, Sendable, Equatable {
     }
 }
 
+extension WatchWorkout {
+    /// Done sets over the whole workout (nil from a phone build without the exercise list).
+    public var doneSetCount: Int? { exercises.map { $0.reduce(0) { $0 + $1.doneSets } } }
+}
+
 /// How the last workout ended (kept in every state, so a watch that missed the moment still learns it).
 public struct WatchEndedWorkout: Codable, Sendable, Equatable {
     public let workoutId: UUID

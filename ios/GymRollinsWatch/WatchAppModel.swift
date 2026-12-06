@@ -16,6 +16,7 @@ final class WatchAppModel {
     @ObservationIgnored private let link: WatchConnectivityLink
     @ObservationIgnored private var hapticTask: Task<Void, Never>?
     @ObservationIgnored private var recheckTask: Task<Void, Never>?
+    @ObservationIgnored private var repTask: Task<Void, Never>?
     /// The app is in the foreground (a session can only be started then, unless the phone woke it for one).
     @ObservationIgnored var isActive = true {
         didSet { if isActive && !oldValue { drive() } }
@@ -91,13 +92,44 @@ final class WatchAppModel {
 
     // MARK: Private
 
-    /// Motion is recorded exactly while the workout session runs.
+    /// Motion is recorded, and reps are counted from it, exactly while the workout session runs.
     private func followSession(_ running: Bool) {
         if running {
             motion.start(workoutId: recorder.status.workoutId)
+            startCountingReps()
         } else {
+            repTask?.cancel()
+            repTask = nil
             motion.stop { [weak self] in self?.sendMotionRecordings() }
         }
+    }
+
+    /// Every few seconds: the reps in the motion since the last logged set become what the shown set's card offers
+    /// (automatic rep counting, step 2). The session keeps the app running with the wrist down, so a set confirmed
+    /// by double tap without a look at the screen is logged with the counted reps too.
+    private func startCountingReps() {
+        repTask?.cancel()
+        repTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(WatchWorkoutModel.countingInterval))
+                guard !Task.isCancelled, let self else { return }
+                await self.countReps()
+            }
+        }
+    }
+
+    private func countReps() async {
+        guard motion.isRecording, let setId = workout.next?.setId,
+              let seconds = workout.countingSeconds(at: Date()) else { return }
+        let group = await Self.lastSet(in: motion.repSamples, seconds: seconds)
+        workout.setCountedReps(group?.reps, for: setId)
+    }
+
+    /// Off the main actor: a few milliseconds of arithmetic over three minutes of motion.
+    private nonisolated static func lastSet(in samples: RepSampleBuffer, seconds: TimeInterval) async -> RepGroup? {
+        await Task.detached(priority: .utility) {
+            RepCounter.lastSet(channels: samples.latest(seconds: seconds), rate: samples.rate)
+        }.value
     }
 
     /// Logs the next set and, when the tap was sent, answers with a tap on the wrist: a set confirmed by double tap

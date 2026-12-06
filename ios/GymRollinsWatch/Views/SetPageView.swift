@@ -161,9 +161,13 @@ struct NextSetCard: View {
                 if next.canLog { onEdit() }
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(WatchTheme.accent)
+                    HStack(spacing: 4) {
+                        Text(title)
+                        // The reps below are the ones the watch counted, not the planned ones.
+                        if isCounted { Image(systemName: "waveform.path").accessibilityLabel("prešteto") }
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(WatchTheme.accent)
                     Text(detail)
                         .font(.system(.title3, design: .rounded).monospacedDigit().weight(.bold))
                         .foregroundStyle(.white)
@@ -177,7 +181,7 @@ struct NextSetCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(title), \(detail)")
+            .accessibilityLabel("\(title), \(detail)" + (isCounted ? ", ponovitve preštete" : ""))
             .accessibilityHint("Odpri za spremembo ponovitev ali teže")
             if next.canLog {
                 DoubleTapArming { armed in
@@ -211,6 +215,8 @@ struct NextSetCard: View {
     }
 
     private var title: String { SetTitle.of(label: label, fallback: next.setLabel) }
+
+    private var isCounted: Bool { next.canLog && app.workout.showsCountedReps }
 }
 
 /// Rebuilds its content when the double tap arms (`WatchWorkoutModel.doubleTapArmsAt`): the gesture is off while

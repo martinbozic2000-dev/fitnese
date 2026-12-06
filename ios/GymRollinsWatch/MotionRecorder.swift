@@ -43,6 +43,9 @@ final class MotionRecorder {
     }()
     @ObservationIgnored private var sink: MotionFileSink?
     @ObservationIgnored private var headSink: MotionFileSink?
+    /// The last minutes of the wrist's motion, for counting the reps of the set just done (`RepCounter`). Filled on
+    /// the motion queue next to the file.
+    @ObservationIgnored let repSamples = RepSampleBuffer()
     /// The recording the progress on screen belongs to (a late batch of the one before is ignored).
     @ObservationIgnored private var recordingId: UUID?
     private nonisolated static let log = Logger(subsystem: "com.rollins.gymrollins.watchkitapp", category: "motion")
@@ -69,15 +72,16 @@ final class MotionRecorder {
         self.startedAt = startedAt
         lastBatchAt = nil
         isRecording = true
+        repSamples.reset()
         manager.deviceMotionUpdateInterval = 1 / header.sampleRate
-        manager.startDeviceMotionUpdates(to: queue, withHandler: Self.handler(for: sink))
+        manager.startDeviceMotionUpdates(to: queue, withHandler: Self.handler(for: sink, reps: repSamples))
         // The head, when this watch can read AirPods (see above: usually it can't).
         guard headphones.isDeviceMotionAvailable else { return }
         let headHeader = MotionRecordingHeader(workoutId: workoutId, startedAt: startedAt, device: Self.deviceModel(),
                                                source: MotionRecordingHeader.airPodsSource)
         guard let headSink = Self.makeSink(headHeader, onBatch: nil) else { return }
         self.headSink = headSink
-        headphones.startDeviceMotionUpdates(to: queue, withHandler: Self.handler(for: headSink))
+        headphones.startDeviceMotionUpdates(to: queue, withHandler: Self.handler(for: headSink, reps: nil))
     }
 
     /// Stops and closes the files; `finished` runs (on the main actor) once the last batch is written. An AirPods
@@ -123,16 +127,19 @@ final class MotionRecorder {
     }
 
     /// CoreMotion calls it on `queue`. The watch's and the headphones' handlers have the same shape; where a sample
-    /// sits in the recording is worked out from its own timestamp (`MotionClock`).
-    private nonisolated static func handler(for sink: MotionFileSink) -> @Sendable (CMDeviceMotion?, Error?) -> Void {
+    /// sits in the recording is worked out from its own timestamp (`MotionClock`). The wrist's samples also go to
+    /// `reps`, the rep counter's buffer.
+    private nonisolated static func handler(for sink: MotionFileSink,
+                                            reps: RepSampleBuffer?) -> @Sendable (CMDeviceMotion?, Error?) -> Void {
         { motion, _ in
             guard let motion else { return }
-            sink.append(timestamp: motion.timestamp,
-                        acceleration: MotionVector(x: motion.userAcceleration.x, y: motion.userAcceleration.y,
-                                                   z: motion.userAcceleration.z),
-                        gravity: MotionVector(x: motion.gravity.x, y: motion.gravity.y, z: motion.gravity.z),
+            let acceleration = MotionVector(x: motion.userAcceleration.x, y: motion.userAcceleration.y,
+                                            z: motion.userAcceleration.z)
+            let gravity = MotionVector(x: motion.gravity.x, y: motion.gravity.y, z: motion.gravity.z)
+            sink.append(timestamp: motion.timestamp, acceleration: acceleration, gravity: gravity,
                         rotation: MotionVector(x: motion.rotationRate.x, y: motion.rotationRate.y,
                                                z: motion.rotationRate.z))
+            reps?.append(acceleration: acceleration, gravity: gravity)
         }
     }
 

@@ -31,6 +31,10 @@ public final class WatchWorkoutModel {
     public private(set) var notice: String?
     /// Crown edits of the shown set, dropped when another set is shown.
     private var edit: (setId: UUID, weight: Double?, reps: Int?)?
+    /// The reps the watch counted for the shown set (`RepCounter`), dropped when another set is shown.
+    private var counted: (setId: UUID, reps: Int)?
+    /// When the done sets last grew, as far as this watch saw (a set logged on the phone with no rest after it).
+    private var doneSetsGrewAt: Date?
     private var pending: (setId: UUID, since: Date)?
     /// Clears `pending` once `pendingTimeout` passes without an answer, so the screen stops showing "Logging…" by
     /// itself (`isLogging` alone depends on the time, which nothing observes).
@@ -61,13 +65,18 @@ public final class WatchWorkoutModel {
     @discardableResult
     public func receive(_ newState: WatchState) -> Bool {
         if let state, newState.sentAt < state.sentAt { return false }
-        state = newState
         if let entryId = newState.workout?.next?.entryId { lastEntryId = entryId }
         if newState.workout == nil {
             lastEntryId = nil
             lastLogSentAt = nil
+            doneSetsGrewAt = nil
+        } else if let before = state?.workout?.doneSetCount, let after = newState.workout?.doneSetCount,
+                  state?.workout?.id == newState.workout?.id, after > before {
+            doneSetsGrewAt = now()
         }
+        state = newState
         if let edit, edit.setId != newState.workout?.next?.setId { self.edit = nil }
+        if let counted, counted.setId != newState.workout?.next?.setId { self.counted = nil }
         // Any answer from the phone ends the wait: the set was logged (another set is shown) or the tap didn't apply
         // (the phone sends its state back). A repeated tap is harmless — the phone ignores a set that isn't next.
         clearPending()
@@ -81,9 +90,60 @@ public final class WatchWorkoutModel {
         return edit?.setId == next.setId ? edit?.weight ?? next.weight : next.weight
     }
 
+    /// The reps Log set would send: the owner's own change, else what the watch counted, else the planned ones.
     public var reps: Int? {
         guard let next else { return nil }
-        return edit?.setId == next.setId ? edit?.reps ?? next.reps : next.reps
+        if edit?.setId == next.setId, let reps = edit?.reps { return reps }
+        return countedReps ?? next.reps
+    }
+
+    // MARK: Counted reps
+
+    /// The longest stretch of motion a set is looked for in, and the shortest worth looking at, seconds.
+    public static let countingWindow: TimeInterval = 180
+    public static let countingMinimum: TimeInterval = 10
+    /// How often the watch counts while a workout runs, seconds.
+    public static let countingInterval: TimeInterval = 3
+    /// Counted reps outside this are not offered.
+    public static let countedRepsRange = 1...100
+
+    /// The reps counted for the shown set, nil when none were (then the planned ones show).
+    public var countedReps: Int? {
+        guard let next, let counted, counted.setId == next.setId else { return nil }
+        return counted.reps
+    }
+
+    /// Whether the reps on screen are the counted ones (the owner hasn't changed them).
+    public var showsCountedReps: Bool {
+        guard let next, countedReps != nil else { return false }
+        return !(edit?.setId == next.setId && edit?.reps != nil)
+    }
+
+    /// What the watch counted since the last logged set, for `setId` (ignored unless that is still the shown set).
+    /// Nil: nothing counted (yet), the planned reps show again.
+    public func setCountedReps(_ reps: Int?, for setId: UUID) {
+        guard let next, next.setId == setId, next.canLog else { return }
+        if let reps, Self.countedRepsRange.contains(reps) {
+            if counted?.setId != setId || counted?.reps != reps { counted = (setId, reps) }
+        } else if counted != nil {
+            counted = nil
+        }
+    }
+
+    /// When the set before the shown one was logged: the motion since then is the shown set's. The rest starts with
+    /// a logged set; without one (skipped, or none yet) it is this watch's own last log, the last time the done sets
+    /// grew, or the workout's start.
+    public var countingSince: Date? {
+        guard let workout else { return nil }
+        return ([workout.rest?.startedAt, lastLogSentAt, doneSetsGrewAt].compactMap { $0 } + [workout.startedAt]).max()
+    }
+
+    /// How many seconds of motion to count the shown set in, nil when there is nothing to count: no set to log on
+    /// the watch, the workout paused, or the last set logged only a moment ago.
+    public func countingSeconds(at date: Date) -> TimeInterval? {
+        guard let workout, workout.pausedAt == nil, let next, next.canLog, let since = countingSince else { return nil }
+        let seconds = min(Self.countingWindow, date.timeIntervalSince(since))
+        return seconds >= Self.countingMinimum ? seconds : nil
     }
 
     public var isLogging: Bool {
