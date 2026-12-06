@@ -8,7 +8,8 @@ enum WorkoutActivityContent {
     static func state(workout: Workout, currentEntryId: UUID?, rest: RestTimer?, now: Date, unit: WeightUnit,
                       exercise: (String) -> Exercise?) -> WorkoutActivityAttributes.ContentState? {
         guard workout.endedAt == nil else { return nil }
-        let running = rest.flatMap { $0.isFinished(at: now) ? nil : $0 }
+        // Also once it has run out: the lock screen counts the overtime on until the next set or Skip (2026-12-06).
+        let running = rest
         guard let entry = targetEntry(in: workout, currentEntryId: currentEntryId),
               let index = entry.sets.firstIndex(where: { !$0.done }) else {
             return WorkoutActivityAttributes.ContentState(

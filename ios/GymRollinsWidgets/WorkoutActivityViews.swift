@@ -49,7 +49,8 @@ struct ExerciseHeadline: View {
     }
 }
 
-/// "RESTING 1:24" counting down on its own, or READY / REST OVER / DONE.
+/// "ODMOR 1:24" counting down on its own and on past the end (0:01, 0:02… until the next set), or READY / DONE.
+/// `Text(_, style: .timer)` keeps counting past its date; `Text(timerInterval:)` stood at 0:00 (2026-12-06).
 struct RestCountdown: View {
     let display: WorkoutActivityDisplay
     let size: CGFloat
@@ -57,8 +58,8 @@ struct RestCountdown: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             if let rest = display.rest {
-                Text("RESTING").font(.caption2.weight(.bold)).kerning(0.8).foregroundStyle(Theme.textSecondary)
-                Text(timerInterval: rest, countsDown: true)
+                Text("ODMOR").font(.caption2.weight(.bold)).kerning(0.8).foregroundStyle(Theme.textSecondary)
+                Text(rest.upperBound, style: .timer)
                     .font(Theme.number(size))
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
@@ -114,7 +115,7 @@ struct CompactStatus: View {
 
     var body: some View {
         if let rest = display.rest {
-            Text(timerInterval: rest, countsDown: true)
+            Text(rest.upperBound, style: .timer)
                 .monospacedDigit()
                 .foregroundStyle(Theme.accent)
                 .frame(maxWidth: 44)

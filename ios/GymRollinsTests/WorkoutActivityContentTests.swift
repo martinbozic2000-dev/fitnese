@@ -143,10 +143,11 @@ import Testing
         #expect(s.restInterval == t0...t0.addingTimeInterval(90))
     }
 
-    @Test func dropsAFinishedRest() throws {
+    /// A rest past its end stays: the lock screen counts its overtime on (it stood at 0:00, owner 2026-12-06).
+    @Test func keepsARestPastItsEnd() throws {
         let rest = RestTimer(startedAt: t0, duration: 90)
         let s = try #require(state(Workout(startedAt: t0, name: "W", entries: [benchEntry()]), rest: rest,
-                                   now: t0.addingTimeInterval(90)))
-        #expect(s.restStartedAt == nil && s.restEndsAt == nil && s.restInterval == nil)
+                                   now: t0.addingTimeInterval(120)))
+        #expect(s.restInterval == t0...t0.addingTimeInterval(90))
     }
 }

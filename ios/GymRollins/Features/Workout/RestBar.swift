@@ -19,12 +19,16 @@ struct RestBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            // One line, never wrapped ("Odmo/r", "+0:/22" with larger text, 2026-12-06): the bar gives way instead.
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("Odmor").font(.subheadline).foregroundStyle(Theme.textSecondary)
                 Text(rest.label(at: now)).font(Theme.number(20)).monospacedDigit()
                     .foregroundStyle(isOver ? Theme.accent : Theme.textPrimary)
                 Text("/ \(DurationFormatter.clock(rest.duration))").font(.footnote).foregroundStyle(Theme.textTertiary)
             }
+            .lineLimit(1)
+            .fixedSize()
+            .layoutPriority(1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Odmor")
             .accessibilityValue(RestAccessibilityText.value(remaining: remaining))
@@ -40,6 +44,9 @@ struct RestBar: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.Metric.heartRate)
                     .labelStyle(.titleAndIcon)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .layoutPriority(1)
                     .accessibilityLabel("Utrip \(heartRate)")
                     .accessibilityIdentifier("logging.heartRate")
             }

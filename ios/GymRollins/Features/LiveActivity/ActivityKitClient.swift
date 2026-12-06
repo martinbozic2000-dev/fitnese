@@ -36,6 +36,7 @@ final class ActivityKitClient: WorkoutActivityClient {
 
     private nonisolated static func content(_ state: WorkoutActivityAttributes.ContentState)
         -> ActivityContent<WorkoutActivityAttributes.ContentState> {
-        ActivityContent(state: state, staleDate: state.restEndsAt)
+        // No stale date at the rest's end: the rest counts on past it ("Text(_, style: .timer)").
+        ActivityContent(state: state, staleDate: nil)
     }
 }

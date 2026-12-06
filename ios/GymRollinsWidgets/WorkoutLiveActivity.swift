@@ -55,11 +55,8 @@ struct WorkoutActivityDisplay {
         isStale = context.isStale
     }
 
-    /// The running rest, nil when not resting or when it has run out (the activity went stale at its end).
-    var rest: ClosedRange<Date>? {
-        guard !isStale, let interval = state.restInterval, interval.upperBound > .now else { return nil }
-        return interval
-    }
+    /// The running rest, also past its end (it counts on until the next set or Skip); nil when not resting.
+    var rest: ClosedRange<Date>? { state.restInterval }
 
     /// "Set 3/5 · 60 kg × 8".
     var setLine: String {

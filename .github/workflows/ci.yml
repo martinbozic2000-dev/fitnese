@@ -117,6 +117,7 @@ jobs:
             -only-testing:GymRollinsTests/WorkoutActivityActionTests \
             -only-testing:GymRollinsTests/WorkoutSessionTests \
             -only-testing:GymRollinsTests/ExerciseRestSessionTests \
+            -only-testing:GymRollinsTests/WorkoutActivityContentTests \
             -only-testing:GymRollinsTests/ImportedExerciseTraitsTests \
             -only-testing:GymRollinsTests/ExerciseMuscleMapTests \
             -only-testing:GymRollinsTests/BundledOwnPhotoTests \
