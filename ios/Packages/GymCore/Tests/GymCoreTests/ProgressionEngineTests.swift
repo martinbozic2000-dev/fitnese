@@ -76,6 +76,37 @@ import Testing
         #expect(s.reason == .deload)
     }
 
+    /// Leg curl logged as a climb (40×10, 45×10, 45×8): two sets at the top weight in a three-set routine. All three
+    /// working sets were done and none at 45 kg fell under the range, so it is no miss and nothing is deloaded.
+    @Test func aClimbToTheTopWeightIsNotAMiss() {
+        let kg = ProgressionEngine(rounder: LoadRounder(unit: .kg, step: 2.5), deloadPct: 0.05)
+        let curl = ProgressionTarget(sets: 3, reps: 12, repsMin: 8, weightKg: 45, incKg: 5)
+        let climbs = [SessionResult(date: day(5), weightKg: 45, reps: [10, 8], setCount: 3),
+                      SessionResult(date: day(2), weightKg: 45, reps: [10, 10], setCount: 3)]
+        let s = kg.suggest(policy: .double, target: curl, history: climbs)
+        #expect(s.reason == .keepGoing)
+        #expect(abs(s.weightKg - 45) < 0.001)
+        // Without the session's own set count the two sets at 45 kg are all there is: two short sessions, a deload.
+        let short = [SessionResult(date: day(5), weightKg: 45, reps: [10, 8]),
+                     SessionResult(date: day(2), weightKg: 45, reps: [10, 10])]
+        #expect(kg.suggest(policy: .double, target: curl, history: short).reason == .deload)
+        // A top-weight set under the range's bottom is still a miss, however many sets led up to it.
+        let under = [SessionResult(date: day(5), weightKg: 45, reps: [7], setCount: 3),
+                     SessionResult(date: day(2), weightKg: 45, reps: [6], setCount: 3)]
+        #expect(kg.suggest(policy: .double, target: curl, history: under).reason == .deload)
+        #expect(SessionResult(date: day(1), weightKg: 45, reps: [10, 8], setCount: 1).setCount == 2)
+    }
+
+    /// The top of the range on the top-weight sets raises the weight after a climb too.
+    @Test func aClimbThatReachesTheTopOfTheRangeGoesUp() {
+        let kg = ProgressionEngine(rounder: LoadRounder(unit: .kg, step: 2.5), deloadPct: 0.05)
+        let curl = ProgressionTarget(sets: 3, reps: 12, repsMin: 8, weightKg: 45, incKg: 5)
+        let s = kg.suggest(policy: .double, target: curl,
+                           history: [SessionResult(date: day(5), weightKg: 45, reps: [12], setCount: 3)])
+        #expect(s.reason == .topOfRange)
+        #expect(abs(s.weightKg - 50) < 0.001)
+    }
+
     @Test func missesAtDifferentWeightsDoNotDeload() {
         let press = ProgressionTarget(sets: 3, reps: 12, repsMin: 10, weightKg: lb(70), incKg: lb(5))
         let s = engine.suggest(policy: .double, target: press,

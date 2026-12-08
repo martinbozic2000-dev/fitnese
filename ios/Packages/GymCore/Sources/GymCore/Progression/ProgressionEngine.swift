@@ -1,6 +1,6 @@
 import Foundation
 
-/// One past session of an exercise: working sets only.
+/// One past session of an exercise: the working sets at its top weight.
 public struct SessionResult: Sendable, Equatable {
     public let date: Date
     public let weightKg: Double
@@ -10,15 +10,21 @@ public struct SessionResult: Sendable, Equatable {
     public let secs: [Int]
     /// Reps in reserve per set, parallel to `reps` (nil where the set wasn't rated; empty when none were).
     public let rir: [Double?]
+    /// Working sets done in the session at any weight; never fewer than `reps`. Someone who climbs to a top set
+    /// (40 / 45 / 45 kg) has fewer sets at the top weight than the routine plans without having skipped any, so the
+    /// routine's set count is compared with this and not with `reps.count`.
+    public let setCount: Int
 
+    /// `setCount` nil: every working set was at the top weight (`reps.count`).
     public init(date: Date, weightKg: Double, weightLb: Double? = nil, reps: [Int], secs: [Int] = [],
-                rir: [Double?] = []) {
+                rir: [Double?] = [], setCount: Int? = nil) {
         self.date = date
         self.weightKg = weightKg
         self.weightLb = PoundWeight.agreeing(weightLb, kg: weightKg)
         self.reps = reps
         self.secs = secs
         self.rir = rir
+        self.setCount = max(setCount ?? reps.count, reps.count)
     }
 
     /// The top weight as kg and pound number.
@@ -169,7 +175,7 @@ public struct ProgressionEngine: Sendable {
             let weight = rounder.downWeight(last.weightKg * (1 - deloadPct))
             return Suggestion(weight: weight, reps: target.low, sec: target.sec, reason: .deload)
         }
-        let hitTop = last.reps.count >= target.sets && last.reps.allSatisfy { $0 >= target.reps }
+        let hitTop = last.setCount >= target.sets && last.reps.allSatisfy { $0 >= target.reps }
         if policy == .greyskull, hitTop, let amrap = last.reps.last, amrap >= target.reps * 2 {
             let weight = rounder.nearestWeight(last.weightKg + 2 * target.incKg)
             return Suggestion(weight: weight, reps: target.reps, sec: target.sec, reason: .doubleJump)
@@ -194,18 +200,20 @@ public struct ProgressionEngine: Sendable {
     private func feltEasy(target: ProgressionTarget, last: SessionResult) -> PoundWeight? {
         let rated = last.rir.compactMap { $0 }
         guard !rated.isEmpty, rated.reduce(0, +) / Double(rated.count) >= 3,
-              last.reps.count >= target.sets, last.reps.allSatisfy({ $0 >= target.low }) else { return nil }
+              last.setCount >= target.sets, last.reps.allSatisfy({ $0 >= target.low }) else { return nil }
         let failedShort = zip(last.reps, last.rir).contains { reps, rir in reps < target.reps && (rir ?? 1) <= 0 }
         let weight = rounder.downWeight(last.weightKg + target.incKg)
         return !failedShort && weight.kg > last.weightKg + 0.01 ? weight : nil
     }
 
+    /// The last sessions were all misses at one weight: too few working sets, or a top-weight set under the range's
+    /// bottom. Lighter sets on the way to the top weight are neither.
     private func deloadDue(target: ProgressionTarget, history: [SessionResult]) -> Bool {
         let recent = history.prefix(missesBeforeDeload)
         guard recent.count == missesBeforeDeload, let weight = recent.first?.weightKg else { return false }
         return recent.allSatisfy { session in
             abs(session.weightKg - weight) < 0.01
-                && (session.reps.count < target.sets || session.reps.contains { $0 < target.low })
+                && (session.setCount < target.sets || session.reps.contains { $0 < target.low })
         }
     }
 }
