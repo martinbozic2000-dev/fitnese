@@ -25,6 +25,20 @@ import Testing
         #expect(edited.entries[1].gymListingId == nil)
     }
 
+    /// ✓ taken back from a set logged by mistake: undone, without its completion time and rating; the values stay.
+    @Test func reopeningASetTakesItsTickBackAndKeepsItsValues() {
+        let logged = s1.with(rir: 1).completing(at: Date(timeIntervalSince1970: 60))
+        #expect(logged.done && logged.rir == 1)
+        let back = logged.reopened()
+        #expect(!back.done)
+        #expect(back.completedAt == nil)
+        #expect(back.rir == nil)
+        #expect(back.id == s1.id)
+        #expect(back.weightKg == 63.5 && back.reps == 8)
+        #expect(warm.completing(at: Date(timeIntervalSince1970: 60)).reopened().kind == .warmup)
+        #expect(s1.reopened() == s1, "a set that isn't logged stays as it is")
+    }
+
     @Test func movingAnEntryKeepsItsSetsAndClampsTheIndex() {
         let row = WorkoutEntry(exerciseId: "0861", sets: [WorkoutSet(weightKg: 55, reps: 10)])
         let w = Workout(startedAt: Date(timeIntervalSince1970: 0), name: "Upper", entries: [bench, curl, row])

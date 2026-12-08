@@ -154,6 +154,17 @@ enum ExerciseScreenModel {
         return SetEffort.promptSetId(in: entry.sets, mode: mode)
     }
 
+    /// ✓ can be taken back from a set logged in the running workout (looked up again: it may have changed since the
+    /// row was built).
+    func canReopenSet(_ set: WorkoutSet) -> Bool {
+        guard case .workout(let session, let entryId) = self else { return false }
+        return session.entry(entryId)?.sets.contains { $0.id == set.id && $0.done } ?? false
+    }
+
+    func reopenSet(_ set: WorkoutSet) {
+        if case .workout(let session, let entryId) = self { session.reopenSet(entryId: entryId, setId: set.id) }
+    }
+
     func rateSet(_ set: WorkoutSet, tapping choice: Int) {
         if case .workout(let session, let entryId) = self { session.rateSet(entryId: entryId, setId: set.id, tapping: choice) }
     }

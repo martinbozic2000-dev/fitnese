@@ -75,6 +75,59 @@ import Testing
         #expect(s.workout.entries[0].sets[1].done && !s.workout.entries[0].sets[2].done)
     }
 
+    /// ✓ taken back from a set logged by mistake: it is undone again with its values, the rest it started ends, and
+    /// it can be logged again.
+    @Test func reopeningALoggedSetTakesBackItsTickAndItsRest() {
+        let spy = Spy()
+        var now = Date(timeIntervalSince1970: 1_100)
+        let s = make(spy, now: { now })
+        let entry = s.workout.entries[0]
+        s.logNextSet(entryId: entry.id, weightKg: 20.41, reps: 10)
+        now = Date(timeIntervalSince1970: 1_200)
+        s.logNextSet(entryId: entry.id, weightKg: 61.2, reps: 9)
+        #expect(s.rest?.startedAt == now)
+        s.reopenSet(entryId: entry.id, setId: entry.sets[1].id)
+        let back = s.workout.entries[0].sets[1]
+        #expect(!back.done)
+        #expect(back.completedAt == nil)
+        #expect(back.reps == 9)
+        #expect(s.rest == nil)
+        #expect(s.workout.entries[0].sets[0].done)
+        s.logNextSet(entryId: entry.id, weightKg: 61.2, reps: 9)
+        #expect(s.workout.entries[0].sets[1].done)
+    }
+
+    /// An earlier set's ✓ taken back leaves the running rest alone (a later set started it); a set that isn't logged
+    /// is left as it is, with no save.
+    @Test func reopeningAnEarlierSetKeepsTheRunningRest() {
+        let spy = Spy()
+        var now = Date(timeIntervalSince1970: 1_100)
+        let s = make(spy, now: { now })
+        let entry = s.workout.entries[0]
+        s.logNextSet(entryId: entry.id, weightKg: 20.41, reps: 10)
+        now = Date(timeIntervalSince1970: 1_200)
+        s.logNextSet(entryId: entry.id, weightKg: 61.2, reps: 8)
+        s.reopenSet(entryId: entry.id, setId: entry.sets[0].id)
+        #expect(!s.workout.entries[0].sets[0].done)
+        #expect(s.workout.entries[0].sets[1].done)
+        #expect(s.rest?.startedAt == now)
+        let saves = spy.persisted.count
+        s.reopenSet(entryId: entry.id, setId: entry.sets[2].id)
+        #expect(spy.persisted.count == saves)
+    }
+
+    /// An exercise whose last ✓ is taken back is the current one again.
+    @Test func reopeningMakesTheExerciseCurrentAgain() {
+        let spy = Spy()
+        let s = make(spy, now: { Date(timeIntervalSince1970: 1_100) })
+        let curl = s.workout.entries[1]
+        s.logNextSet(entryId: curl.id, weightKg: 24.9, reps: 10)
+        #expect(s.currentEntryId == s.workout.entries[0].id)
+        s.reopenSet(entryId: curl.id, setId: curl.sets[0].id)
+        #expect(s.currentEntryId == curl.id)
+        #expect(!s.workout.entries[1].sets[0].done)
+    }
+
     @Test func finishingAnEntryAdvancesCurrent() {
         let spy = Spy()
         let s = make(spy, now: { Date(timeIntervalSince1970: 1_100) })
