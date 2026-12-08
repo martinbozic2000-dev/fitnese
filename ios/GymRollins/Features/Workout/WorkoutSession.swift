@@ -157,6 +157,16 @@ final class WorkoutSession: Identifiable {
         update(entryId: entryId, setId: setId) { $0.with(rir: SetEffort.toggled($0.rir, tapping: choice)) }
     }
 
+    /// Takes ✓ back from a set logged by mistake (owner, 2026-12-08: a calf set ticked by accident stayed logged and
+    /// went into the next session's plan). Its values stay, so ✓ logs it again. The rest it started ends (there is
+    /// nothing to rest from) and its exercise is the current one again. A set that isn't logged is left alone.
+    func reopenSet(entryId: UUID, setId: UUID) {
+        guard let set = entry(entryId)?.sets.first(where: { $0.id == setId }), set.done else { return }
+        apply(workout.updatingSet(entryId: entryId, setId: setId) { $0.reopened() })
+        if let rest, rest.startedAt == set.completedAt { skipRest() }
+        currentEntryId = entryId
+    }
+
     /// Completes every undone set of `entryId` and starts the rest timer; once every exercise is done there is
     /// nothing left to rest before.
     func logAllSets(entryId: UUID) {

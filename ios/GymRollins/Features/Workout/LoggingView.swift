@@ -50,6 +50,8 @@ struct LoggingView: View {
     @State private var weightCarries = true
     /// Bumped when the list starts scrolling or focus moves: closes an open swipe-to-delete button.
     @State private var swipeCloser = 0
+    /// The logged set whose ✓ was tapped: "Serija ni bila opravljena?" is open for it.
+    @State private var reopening: WorkoutSet?
 
     private var exercise: Exercise? { model.exerciseId.flatMap { env.library.exercise($0) } }
 
@@ -375,11 +377,12 @@ struct LoggingView: View {
             ForEach(Array(sets.enumerated()), id: \.element.id) { offset, set in
                 let remove: (() -> Void)? = model.canRemoveSet(set) ? { editSets { model.removeSet(set) } } : nil
                 let log: (() -> Void)? = (set.id == activeId && !model.isPlan) ? { logActiveSet() } : nil
+                let reopen: (() -> Void)? = model.canReopenSet(set) ? { reopening = set } : nil
                 SetTimelineRow(set: set, index: offset, ordinal: ordinals[offset], isActive: set.id == activeId,
                               mode: mode, unit: unit, platesCaption: platesCaption,
                               text: { draftBinding($0, set: set) }, focus: $focus, isPlanned: model.isPlan,
                               restLabel: restLabel(offset), onRestTap: { showRestSettings = true }, onLog: log,
-                              onRemove: remove,
+                              onReopen: reopen, onRemove: remove,
                               onSetKind: { kind in editSets { model.setKind(set, to: kind) } },
                               canSetKind: { model.canSetKind($0, of: set) },
                               swipeCloser: swipeCloser)
@@ -388,6 +391,13 @@ struct LoggingView: View {
                     SetEffortRow(rir: set.rir) { model.rateSet(set, tapping: $0) }
                 }
             }
+        }
+        .confirmationDialog("Serija ni bila opravljena?", isPresented: reopeningShown, titleVisibility: .visible,
+                            presenting: reopening) { set in
+            Button("Odstrani kljukico", role: .destructive) { editSets { model.reopenSet(set) } }
+            Button("Prekliči", role: .cancel) {}
+        } message: { _ in
+            Text("Vrednosti ostanejo, serijo lahko potrdiš znova.")
         }
     }
 
@@ -666,6 +676,11 @@ extension LoggingView {
 
     /// Runs a structural edit (add / remove / warm-up) once the edit in progress has ended.
     private func editSets(_ change: () -> Void) { commitAll(); change() }
+
+    /// Whether the question about a logged set's ✓ is open; closing it forgets the set.
+    private var reopeningShown: Binding<Bool> {
+        Binding(get: { reopening != nil }, set: { if !$0 { reopening = nil } })
+    }
 
     /// A box's text: the edit's while it is typed in, else its set's value. Every keystroke is written at once, in one
     /// save (`ExerciseScreenModel.type`): later sets follow live, text that doesn't parse (a cleared box) puts them back

@@ -65,6 +65,14 @@ public struct WorkoutSet: Codable, Sendable, Identifiable, Hashable {
                    completedAt: date, style: style)
     }
 
+    /// Returns a copy with ✓ taken back: not done, with no completion time and no effort rating (both were for the
+    /// set as it was logged). The values stay, so it can be logged again as it is.
+    public func reopened() -> WorkoutSet {
+        WorkoutSet(id: id, weightKg: weightKg, weightLb: weightLb, reps: reps, sec: sec, minutes: minutes,
+                   distanceM: distanceM, done: false, warmup: warmup, rir: nil, rpe: nil, multiplier: multiplier,
+                   completedAt: nil, style: style)
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, weightKg, weightLb, reps, sec, minutes, distanceM, done, warmup, rir, rpe, multiplier, completedAt
         case style

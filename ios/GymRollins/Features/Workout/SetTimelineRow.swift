@@ -67,6 +67,8 @@ struct SetTimelineRow: View {
     var onRestTap: (() -> Void)?
     /// Logs this set (the active set of a running workout only).
     var onLog: (() -> Void)?
+    /// A tap on a logged set's green ✓ (a running workout only): asks to take it back. nil leaves ✓ a plain mark.
+    var onReopen: (() -> Void)?
     /// The set menu on the badge (and VoiceOver actions), and swiping the boxes left: nil hides the item and turns
     /// the swipe off.
     var onRemove: (() -> Void)?
@@ -206,12 +208,14 @@ struct SetTimelineRow: View {
 
     @ViewBuilder
     private var checkCell: some View {
-        if set.done {
-            Image(systemName: "checkmark")
-                .font(.system(size: 17, weight: .black))
-                .foregroundStyle(Theme.success)
-                .frame(width: SetTableLayout.check, height: SetTableLayout.rowHeight)
-                .background(Theme.successFill, in: .rect(cornerRadius: 12))
+        if set.done, let onReopen {
+            Button(action: onReopen) { doneMark }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Opravljeno")
+                .accessibilityHint("Odstrani kljukico")
+                .accessibilityIdentifier("logging.set.\(index).done")
+        } else if set.done {
+            doneMark
                 .accessibilityLabel("Opravljeno")
                 .accessibilityIdentifier("logging.set.\(index).done")
         } else if let onLog {
@@ -233,6 +237,14 @@ struct SetTimelineRow: View {
                 .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.divider, lineWidth: 1) }
                 .accessibilityHidden(true)
         }
+    }
+
+    private var doneMark: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 17, weight: .black))
+            .foregroundStyle(Theme.success)
+            .frame(width: SetTableLayout.check, height: SetTableLayout.rowHeight)
+            .background(Theme.successFill, in: .rect(cornerRadius: 12))
     }
 
     private func box(_ field: SetField) -> some View {
