@@ -39,6 +39,24 @@ import Testing
         #expect(entry.sets.allSatisfy { $0.weightKg == 100 })
     }
 
+    /// The same weight written again after the last session is no new plan: the session's shape is kept.
+    @Test func theSameRoutineWeightSetAfterTheLastSessionKeepsItsShape() {
+        let set = RoutineExercise(exerciseId: "0198", sets: 3, reps: 12, repsMin: 8, weightKg: 80,
+                                  weightSetAt: Date(timeIntervalSince1970: 2_000))
+        let entry = SessionPlanner.entry(for: set, policy: .double, profile: Profile(), exercise: pulldown,
+                                         history: [], last: last([(70, 9), (75, 8), (80, 9)]))
+        #expect(entry.sets.map(\.weightKg) == [70, 75, 80])
+        #expect(entry.sets.map(\.reps) == [9, 8, 9])
+    }
+
+    /// Several sets at the top weight: the best one decides, and the exercise's own step is used.
+    @Test func theBestSetAtTheTopWeightDecidesAndTheOwnStepIsUsed() {
+        let own = RoutineExercise(exerciseId: "0198", sets: 3, reps: 12, repsMin: 8, weightKg: 85, incKg: 10)
+        let entry = SessionPlanner.entry(for: own, policy: .double, profile: Profile(), exercise: pulldown,
+                                         history: [], last: last([(75, 10), (85, 10), (85, 8)]))
+        #expect(entry.sets.map(\.weightKg) == [85, 95, 95])
+    }
+
     // MARK: Set plan (a set-plan change: the next session's sets one by one)
 
     private let setPlan = [

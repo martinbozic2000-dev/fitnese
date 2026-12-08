@@ -60,7 +60,8 @@ enum SessionPlanner {
     }
 
     /// `last`: the exercise's last session. A reps exercise then starts from it, the owner's way (`RampProgression`):
-    /// the same sets, one step heavier once its top set reached 10 reps — unless the routine's weight was set after it.
+    /// the same sets, one step heavier once its top set reached the reps that add weight — unless the routine's weight
+    /// was set to another one after it.
     /// A set plan newer than every session of the exercise comes first: the entry is exactly its sets (`plannedSets`).
     static func entry(for item: RoutineExercise, policy: ProgressionPolicy, profile: Profile, exercise: Exercise?,
                       history: [SessionResult], autoWarmups: Bool = true, loads: ListingLoads? = nil,
@@ -101,17 +102,12 @@ enum SessionPlanner {
         return plan.map { WorkoutSet(weightKg: $0.weightKg, weightLb: $0.weightLb, reps: $0.reps, warmup: $0.warmup) }
     }
 
-    /// The next sets from the last session (`RampProgression`), or nil to plan from the routine: no last session, not
-    /// a reps exercise, a weight fixed for today, or a routine weight set after the last session.
+    /// The next sets from the last session (`RampProgression.nextSets`), or nil to plan from the routine: no last
+    /// session, not a reps exercise, a weight fixed for today, or a routine weight set after the last session to another
+    /// weight than its top set's. The step is the exercise's own increment when it has one.
     static func rampSets(item: RoutineExercise, policy: ProgressionPolicy, exercise: Exercise?,
                          last: (date: Date, entry: WorkoutEntry)?) -> [WorkoutSet]? {
-        guard let last, item.mode == .reps, item.fixedWeightKg == nil else { return nil }
-        if let setAt = item.weightSetAt, setAt > last.date { return nil }
-        let threshold = RampProgression.threshold(repsMin: item.repsMin, reps: item.reps)
-        let increment = RampProgression.incrementKg(equipment: exercise?.equipment ?? "")
-        return RampProgression.next(last: last.entry.sets, threshold: threshold, incrementKg: increment,
-                                    repsFloor: item.repsMin ?? max(1, item.reps - 4),
-                                    progress: policy != .off)?.sets
+        RampProgression.nextSets(item: item, policy: policy, equipment: exercise?.equipment ?? "", last: last)
     }
 
     /// Volume multiplier for one logged weight: custom exercises say explicitly whether they use
