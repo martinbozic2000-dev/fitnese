@@ -461,8 +461,9 @@
      "triceps": 3,
      "shoulders": 3,
      "lats": 3,
+     "upper_back": 1.5,
      "biceps": 3.5,
-     "forearms": 2.5
+     "forearms": 1
     },
     "streak": {
      "current": 1,
@@ -850,13 +851,11 @@
      "triceps": 2,
      "shoulders": 2,
      "lats": 3,
+     "upper_back": 1.5,
      "biceps": 4.5,
-     "forearms": 3,
-     "glutes": 4,
-     "quads": 2,
-     "hamstrings": 2,
-     "calves": 2,
-     "abs": 2
+     "forearms": 1.5,
+     "glutes": 2,
+     "quads": 4
     },
     "streak": {
      "current": 0,

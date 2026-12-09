@@ -23,7 +23,7 @@ public enum TargetStatus: String, Sendable, Codable {
 public struct WeeklyMuscleSets: Equatable, Sendable, Identifiable {
     public var id: MuscleGroup { group }
     public let group: MuscleGroup
-    /// Hard sets this week (primary 1, secondary 0.5).
+    /// Hard sets this week (prime mover 1, synergist 0.5; `MuscleInvolvement.setShares`).
     public let sets: Double
     public let target: SetTargetRange
 

@@ -3,7 +3,7 @@
 // fixtures/insights.json, so a change on one side only fails a test suite. Keep in sync with the Swift source by
 // hand. Pure: no I/O, `now` and the IANA time zone are parameters.
 
-import { involvement } from './involvement.ts'
+import { involvement, setShares } from './involvement.ts'
 
 export const MUSCLE_GROUPS = [
   'chest',
@@ -298,8 +298,8 @@ function loads(
     if (!ex) continue
     const hard = entry.workout_sets.filter(isHard)
     if (hard.length === 0) continue
-    // Weekly counts keep the library's roles; recovery reads the movement (MuscleLoads.of).
-    for (const c of contributions(ex)) at(c.group).sets += hard.length * c.weight
+    // Weekly counts and recovery both read the movement (MuscleLoads.of): counts by role, recovery by effort.
+    for (const c of setShares(ex)) at(c.group).sets += hard.length * c.weight
     const eff = efforts(hard).reduce((a, e) => a + e, 0)
     for (const c of involvement(ex)) at(c.group).load += eff * c.weight
   }
@@ -435,7 +435,7 @@ export function weekKey(t: number, tz: string): number {
 
 export const isoDay = (civil: number) => new Date(civil).toISOString().slice(0, 10)
 
-/** WeeklySets.count: hard sets (primary 1, secondary 0.5) of workouts that started in `now`'s week. */
+/** WeeklySets.count: hard sets (prime mover 1, synergist 0.5) of workouts that started in `now`'s week. */
 export function weeklySets(
   workouts: InsightWorkout[],
   exercise: (id: string) => InsightExercise | undefined,

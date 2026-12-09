@@ -17,6 +17,19 @@ public enum MuscleInvolvement {
         return weights.map { MuscleContribution(group: $0.0, weight: $0.1, isPrimary: $0.1 >= 1) }
     }
 
+    /// A muscle counts toward the weekly sets from this weight up: a synergist's half set. Helpers (0.25) count nothing.
+    public static let countedShare = 0.5
+
+    /// What one hard set of the exercise adds to each muscle's weekly sets: a whole set for the prime mover, half for
+    /// a synergist, nothing for a helper. The weekly list used the library's roles until 2026-12-09, when the owner's
+    /// leg day (9 quad sets, 5 hamstring sets) showed quads 6 and hamstrings 9.5: the library lists hamstrings under
+    /// a leg extension, a calf press and a hip adduction, has glutes as a Romanian deadlift's target, and his own
+    /// pendulum squat and leg press, which know only "upper legs", gave a third each to quads, hamstrings and glutes.
+    /// An exercise no pattern fits keeps its library roles, each of its primary groups included.
+    public static func setShares(_ exercise: Exercise) -> [MuscleContribution] {
+        of(exercise).filter { $0.isPrimary || $0.weight >= countedShare }
+    }
+
     /// The name as lowercase words in singular ("Cable Pull-Downs" → " cable pull down "), padded for whole-word
     /// matching.
     static func words(_ name: String) -> String {
@@ -41,6 +54,9 @@ public enum MuscleInvolvement {
         let anyArm = primary.count > 1 && groups.isSubset(of: [.biceps, .triceps])
         let back = primary.isEmpty || !groups.isDisjoint(with: [.lats, .upperBack])
 
+        // A loaded carry is grip and traps work, whatever the library files it under (a farmer's walk is "quads").
+        if w("farmer", "suitcase carry") { return [(.forearms, 1), (.traps, 0.5), (.abs, 0.25)] }
+
         // Legs and hips.
         if legs {
             if w("calf", "calve") || only == .calves { return [(.calves, 1)] }
@@ -55,6 +71,11 @@ public enum MuscleInvolvement {
             }
             if w("romanian", "rdl", "stiff", "straight leg deadlift", "good morning") {
                 return [(.hamstrings, 1), (.glutes, 0.5), (.lowerBack, 0.5)]
+            }
+            // The handles at the sides let the knees travel: the quads do real work (Swinton et al. 2011).
+            if w("trap bar deadlift", "hex bar deadlift") {
+                return [(.glutes, 1), (.quads, 0.5), (.hamstrings, 0.5), (.lowerBack, 0.5), (.traps, 0.25),
+                        (.forearms, 0.25)]
             }
             if w("deadlift") {
                 return [(.glutes, 1), (.hamstrings, 0.5), (.lowerBack, 0.5), (.quads, 0.25), (.traps, 0.25),
@@ -111,7 +132,9 @@ public enum MuscleInvolvement {
         if only == .biceps || (anyArm && w("curl")) {
             return [(.biceps, 1), (.forearms, w("hammer", "reverse", "zottman") ? 0.5 : 0.25)]
         }
-        if only == .triceps || (anyArm && w("tricep", "pushdown", "skull", "extension", "kickback", "dip")) {
+        if only == .triceps || (anyArm && w("tricep", "pushdown", "skull", "extension", "kickback", "dip", "jm")) {
+            // A JM press bends at the elbow like a skull crusher: chest and shoulders only steady the bar.
+            if w("jm") { return [(.triceps, 1), (.chest, 0.25), (.shoulders, 0.25)] }
             let pressing = w("dip", "bench", "push up", "pushup") || (w("press") && !w("french"))
             if pressing && !w("extension") { return [(.triceps, 1), (.chest, 0.5), (.shoulders, 0.5)] }
             return [(.triceps, 1)]

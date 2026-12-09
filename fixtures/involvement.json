@@ -1,10 +1,25 @@
 {
- "_comment": "Shared by GymCore (MuscleInvolvementFixtureTests.swift) and the MCP server (server/test/shared/involvement.test.ts): how hard each exercise works each muscle group for recovery, as group:percent in order. `library` covers every exercise of ios/GymRollins/Resources/exercises.json by id; `custom` are custom exercises (target = body part) read from their name. Regenerate `library` from GymCore when the rules change.",
+ "_comment": "Shared by GymCore (MuscleInvolvementFixtureTests.swift) and the MCP server (server/test/shared/involvement.test.ts): how hard each exercise works each muscle group, for recovery and (from 50 up) the weekly sets, as group:percent in order. `library` covers every exercise of ios/GymRollins/Resources/exercises.json by id; `custom` are custom exercises (target = body part) read from their name. Regenerate `library` from GymCore when the rules change.",
  "custom": [
   {
    "n": "Machine Pendulum Squat",
    "bp": "upper legs",
    "expected": "quads:100,glutes:50,adductors:25"
+  },
+  {
+   "n": "Smith Machine JM Press",
+   "bp": "upper arms",
+   "expected": "triceps:100,chest:25,shoulders:25"
+  },
+  {
+   "n": "Trap Bar Deadlift",
+   "bp": "upper legs",
+   "expected": "glutes:100,quads:50,hamstrings:50,lower_back:50,traps:25,forearms:25"
+  },
+  {
+   "n": "Farmer's Walk",
+   "bp": "lower arms",
+   "expected": "forearms:100,traps:50,abs:25"
   },
   {
    "n": "Machine Leg Press (Moving Chair)",
@@ -125,7 +140,7 @@
   "0049": "upper_back:100,lats:50,biceps:50,forearms:25,traps:25,shoulders:25",
   "0050": "chest:100,triceps:50,shoulders:50",
   "0051": "quads:100,glutes:50,adductors:25",
-  "0052": "triceps:100,chest:50,shoulders:50",
+  "0052": "triceps:100,chest:25,shoulders:25",
   "0053": "quads:100,glutes:50,adductors:25",
   "0054": "quads:100,glutes:50,adductors:25",
   "0055": "triceps:100,chest:50,shoulders:50",
@@ -475,7 +490,7 @@
   "0447": "biceps:100,forearms:25",
   "0448": "triceps:100,chest:50,shoulders:50",
   "0449": "triceps:100",
-  "0450": "triceps:100,chest:50,shoulders:50",
+  "0450": "triceps:100,chest:25,shoulders:25",
   "0451": "biceps:100,forearms:50",
   "0452": "biceps:100,forearms:50",
   "0453": "triceps:100",
@@ -709,7 +724,7 @@
   "0807": "abs:100",
   "0808": "upper_back:100,lats:50,biceps:50,forearms:25,traps:25,shoulders:25",
   "0809": "quads:100,glutes:50,adductors:25",
-  "0811": "glutes:100,hamstrings:50,lower_back:50,quads:25,traps:25,forearms:25",
+  "0811": "glutes:100,quads:50,hamstrings:50,lower_back:50,traps:25,forearms:25",
   "0812": "triceps:100,chest:50,shoulders:50",
   "0813": "triceps:100,chest:50,shoulders:50",
   "0814": "triceps:100,chest:50,shoulders:50",
@@ -1165,7 +1180,7 @@
   "1773": "upper_back:100,lats:50,biceps:50,forearms:25,traps:25,shoulders:25",
   "1774": "abductors:100,glutes:25",
   "1775": "adductors:100",
-  "2133": "quads:100,glutes:50",
+  "2133": "forearms:100,traps:50,abs:25",
   "2135": "abs:100",
   "2136": "shoulders:100,triceps:50,traps:25",
   "2137": "shoulders:100,triceps:50,traps:25",

@@ -19,7 +19,7 @@ public enum MuscleHistory {
         for workout in workouts.sorted(by: { $0.startedAt > $1.startedAt }) {
             for entry in workout.entries {
                 guard let ex = exercise(entry.exerciseId),
-                      let role = MuscleTaxonomy.contributions(for: ex).first(where: { $0.group == group }) else { continue }
+                      let role = MuscleInvolvement.setShares(ex).first(where: { $0.group == group }) else { continue }
                 let hard = entry.sets.filter(HardSets.isHard)
                 guard !hard.isEmpty else { continue }
                 out.append(MuscleSession(workoutId: workout.id, entryId: entry.id, date: workout.startedAt,

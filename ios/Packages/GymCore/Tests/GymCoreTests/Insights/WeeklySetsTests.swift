@@ -43,8 +43,38 @@ struct WeeklySetsTests {
         #expect(counts[.shoulders] == 1.5)
         #expect(counts[.lats] == 3) // effort doesn't discount the set count
         #expect(counts[.biceps] == 3.5) // 2 direct + 3 × 0.5
-        #expect(counts[.forearms] == 2.5)
+        #expect(counts[.upperBack] == 1.5) // a pulldown's synergist
+        #expect(counts[.forearms] == 1) // the hammer curls; in a pulldown the forearms only help
         #expect(counts[.quads] == nil)
+    }
+
+    @Test func aLegDayCountsByMovementNotByTheLibrarysRoles() {
+        // The owner's leg day of 2026-12-08: 9 quad sets and 5 hamstring sets showed as quads 6, hamstrings 9.5.
+        func ex(_ id: String, _ name: String, _ bodyPart: String, _ target: String, _ secondary: [String] = [],
+                custom: Bool = false) -> Exercise {
+            Exercise(id: id, name: name, bodyPart: bodyPart, equipment: "leverage machine", target: target,
+                     secondary: secondary, isCustom: custom)
+        }
+        let library = [
+            ex("0586", "lever lying leg curl", "upper legs", "hamstrings", ["calves"]),
+            ex("pendulum", "Machine Pendulum Squat", "upper legs", "upper legs", custom: true),
+            ex("0085", "barbell romanian deadlift", "upper legs", "glutes", ["hamstrings", "lower back"]),
+            ex("press", "Machine Leg Press (Moving Chair)", "upper legs", "upper legs", custom: true),
+            ex("1391", "sled calf press on leg press", "lower legs", "calves", ["hamstrings", "quadriceps"]),
+            ex("0585", "lever leg extension", "upper legs", "quads", ["hamstrings"]),
+            ex("0598", "lever seated hip adduction", "upper legs", "adductors", ["hamstrings", "glutes"]),
+            ex("1452", "lever seated crunch", "waist", "abs", ["obliques"]),
+        ]
+        let workout = F.workout("2026-12-08T15:23:00Z", [
+            ("0586", F.sets(3)), ("pendulum", F.sets(2, warmup: true) + F.sets(3)),
+            ("0085", F.sets(2, warmup: true) + F.sets(2)), ("press", F.sets(3)), ("1391", F.sets(2)),
+            ("0585", F.sets(3)), ("0598", F.sets(2)), ("1452", F.sets(2)),
+        ])
+        let week = TrainingWeek.interval(containing: F.date("2026-12-09T03:00:00Z"), calendar: F.utc())
+        let counts = WeeklySets.count(workouts: [workout], exercise: { id in library.first { $0.id == id } },
+                                      week: week)
+        #expect(counts == [.quads: 9, .hamstrings: 5, .glutes: 4, .calves: 2, .adductors: 2, .lowerBack: 1,
+                           .abs: 2])
     }
 
     @Test func progressAgainstTargets() {

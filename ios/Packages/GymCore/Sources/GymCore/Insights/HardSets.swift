@@ -101,9 +101,9 @@ public enum HardSets {
     }
 }
 
-/// Per-group work in one workout: `sets` = hard sets weighted by role (primary 1, secondary 0.5;
-/// `MuscleTaxonomy`) for weekly counts; `load` = each set's effort (`HardSets.efforts`) weighted by how hard the
-/// movement works the group (`MuscleInvolvement`), for recovery.
+/// Per-group work in one workout: `sets` = hard sets weighted by role (prime mover 1, synergist 0.5, helpers
+/// nothing; `MuscleInvolvement.setShares`) for weekly counts; `load` = each set's effort (`HardSets.efforts`)
+/// weighted by how hard the movement works the group (`MuscleInvolvement`), for recovery.
 public enum MuscleLoads {
     public struct Load: Equatable, Sendable {
         public var sets: Double
@@ -122,7 +122,7 @@ public enum MuscleLoads {
             let hard = entry.sets.filter(HardSets.isHard)
             guard !hard.isEmpty else { continue }
             let count = Double(hard.count)
-            for c in MuscleTaxonomy.contributions(for: ex) {
+            for c in MuscleInvolvement.setShares(ex) {
                 out[c.group, default: Load(sets: 0, load: 0)].sets += count * c.weight
             }
             let effort = HardSets.efforts(hard).reduce(0, +)

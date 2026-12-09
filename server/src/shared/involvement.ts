@@ -1,7 +1,7 @@
-// How hard an exercise works each muscle group, for recovery: a hand-maintained TypeScript port of GymCore's
-// MuscleInvolvement.swift (the source of truth). The exercise is read as a movement pattern from its name and target;
-// each pattern has fixed weights (1 prime mover, 0.5 a synergist doing real work, 0.25 a helper). Exercises no pattern
-// fits keep `contributions`. Both sides run fixtures/involvement.json over the whole library.
+// How hard an exercise works each muscle group, for recovery and the weekly sets: a hand-maintained TypeScript port
+// of GymCore's MuscleInvolvement.swift (the source of truth). The exercise is read as a movement pattern from its name
+// and target; each pattern has fixed weights (1 prime mover, 0.5 a synergist doing real work, 0.25 a helper).
+// Exercises no pattern fits keep `contributions`. Both sides run fixtures/involvement.json over the whole library.
 
 import { type Contribution, contributions, type InsightExercise, type MuscleGroup } from './insights.ts'
 
@@ -36,6 +36,9 @@ export function pattern(name: string, primary: MuscleGroup[]): Weights | null {
   const anyArm = primary.length > 1 && subset(new Set<MuscleGroup>(['biceps', 'triceps']))
   const back = primary.length === 0 || primary.some((g) => g === 'lats' || g === 'upper_back')
 
+  // A loaded carry is grip and traps work, whatever the library files it under (a farmer's walk is "quads").
+  if (w('farmer', 'suitcase carry')) return [['forearms', 1], ['traps', 0.5], ['abs', 0.25]]
+
   // Legs and hips.
   if (legs) {
     if (w('calf', 'calve') || only === 'calves') return [['calves', 1]]
@@ -50,6 +53,13 @@ export function pattern(name: string, primary: MuscleGroup[]): Weights | null {
     }
     if (w('romanian', 'rdl', 'stiff', 'straight leg deadlift', 'good morning')) {
       return [['hamstrings', 1], ['glutes', 0.5], ['lower_back', 0.5]]
+    }
+    // The handles at the sides let the knees travel: the quads do real work (Swinton et al. 2011).
+    if (w('trap bar deadlift', 'hex bar deadlift')) {
+      return [['glutes', 1], ['quads', 0.5], ['hamstrings', 0.5], ['lower_back', 0.5], ['traps', 0.25], [
+        'forearms',
+        0.25,
+      ]]
     }
     if (w('deadlift')) {
       return [['glutes', 1], ['hamstrings', 0.5], ['lower_back', 0.5], ['quads', 0.25], ['traps', 0.25], [
@@ -121,7 +131,9 @@ export function pattern(name: string, primary: MuscleGroup[]): Weights | null {
   if (only === 'biceps' || (anyArm && w('curl'))) {
     return [['biceps', 1], ['forearms', w('hammer', 'reverse', 'zottman') ? 0.5 : 0.25]]
   }
-  if (only === 'triceps' || (anyArm && w('tricep', 'pushdown', 'skull', 'extension', 'kickback', 'dip'))) {
+  if (only === 'triceps' || (anyArm && w('tricep', 'pushdown', 'skull', 'extension', 'kickback', 'dip', 'jm'))) {
+    // A JM press bends at the elbow like a skull crusher: chest and shoulders only steady the bar.
+    if (w('jm')) return [['triceps', 1], ['chest', 0.25], ['shoulders', 0.25]]
     const pressing = w('dip', 'bench', 'push up', 'pushup') || (w('press') && !w('french'))
     if (pressing && !w('extension')) return [['triceps', 1], ['chest', 0.5], ['shoulders', 0.5]]
     return [['triceps', 1]]
@@ -139,4 +151,15 @@ export function involvement(ex: InsightExercise): Contribution[] {
   const weights = pattern(ex.n, fallback.filter((c) => c.primary).map((c) => c.group))
   if (!weights) return fallback
   return weights.map(([group, weight]) => ({ group, weight, primary: weight >= 1 }))
+}
+
+/** A muscle counts toward the weekly sets from this weight up: a synergist's half set. Helpers (0.25) count nothing. */
+export const COUNTED_SHARE = 0.5
+
+/**
+ * MuscleInvolvement.setShares: what one hard set adds to each muscle's weekly sets (prime mover 1, synergist 0.5,
+ * helpers nothing). An exercise no pattern fits keeps its library roles, each of its primary groups included.
+ */
+export function setShares(ex: InsightExercise): Contribution[] {
+  return involvement(ex).filter((c) => c.primary || c.weight >= COUNTED_SHARE)
 }

@@ -72,7 +72,7 @@ struct SummaryInsightsSection: View {
         let primaries = Set(workout.entries.flatMap { entry -> [MuscleGroup] in
             guard entry.sets.contains(where: HardSets.isHard), let ex = env.library.exercise(entry.exerciseId)
             else { return [] }
-            return MuscleTaxonomy.contributions(for: ex).filter(\.isPrimary).map(\.group)
+            return MuscleInvolvement.setShares(ex).filter(\.isPrimary).map(\.group)
         })
         return Array(MuscleGroup.allCases.filter(primaries.contains).prefix(4))
     }

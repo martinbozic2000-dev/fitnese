@@ -77,7 +77,42 @@ struct MuscleInvolvementTests {
         #expect(MuscleInvolvement.of(run).isEmpty)
     }
 
-    @Test func recoveryLoadUsesInvolvementAndWeeklySetsKeepTheLibrarysRoles() {
+    @Test func carriesTrapBarDeadliftsAndJMPresses() {
+        // The library files a farmer's walk under quads; it is grip and traps work.
+        #expect(of("farmers walk", target: "quads", bodyPart: "upper legs", secondary: ["calves", "forearms", "core"])
+            == ["forearms 100", "traps 50", "abs 25"])
+        #expect(of("trap bar deadlift", target: "glutes", secondary: ["hamstrings", "quadriceps", "lower back"])
+            == ["glutes 100", "quads 50", "hamstrings 50", "lower_back 50", "traps 25", "forearms 25"])
+        #expect(of("barbell deadlift", target: "glutes")
+            == ["glutes 100", "hamstrings 50", "lower_back 50", "quads 25", "traps 25", "forearms 25"])
+        // A JM press is triceps work; a close-grip bench still presses.
+        #expect(of("Smith Machine JM Press", target: "triceps", bodyPart: "upper arms")
+            == ["triceps 100", "chest 25", "shoulders 25"])
+        #expect(of("Smith Machine JM Press", target: "upper arms", bodyPart: "upper arms")
+            == ["triceps 100", "chest 25", "shoulders 25"])
+    }
+
+    @Test func setSharesKeepThePrimeMoverAndSynergistsAndDropHelpers() {
+        func shares(_ name: String, target: String, bodyPart: String = "", secondary: [String] = []) -> [String] {
+            let ex = Exercise(id: name, name: name, bodyPart: bodyPart, equipment: "", target: target,
+                              secondary: secondary)
+            return MuscleInvolvement.setShares(ex).map { "\($0.group.rawValue) \(WeeklySets.format($0.weight * 100))" }
+        }
+        #expect(shares("pull-up", target: "lats", secondary: ["biceps", "forearms"])
+            == ["lats 100", "biceps 50", "upper_back 50"])
+        #expect(shares("cable low fly", target: "pectorals", secondary: ["deltoids", "triceps"]) == ["chest 100"])
+        #expect(shares("lever leg extension", target: "quads", secondary: ["hamstrings"]) == ["quads 100"])
+        #expect(shares("barbell romanian deadlift", target: "glutes", secondary: ["hamstrings", "lower back"])
+            == ["hamstrings 100", "glutes 50", "lower_back 50"])
+        #expect(shares("Machine Pendulum Squat", target: "upper legs", bodyPart: "upper legs")
+            == ["quads 100", "glutes 50"])
+        // No pattern: every primary group keeps its share of the set, however small.
+        #expect(shares("Box Jump", target: "upper legs", bodyPart: "upper legs")
+            == ["quads 33.3", "hamstrings 33.3", "glutes 33.3"])
+        #expect(shares("Mystery Machine", target: "upper arms", bodyPart: "upper arms") == ["biceps 50", "triceps 50"])
+    }
+
+    @Test func weeklySetsAndRecoveryBothReadTheMovement() {
         let shrug = Exercise(id: "shrug", name: "dumbbell shrug", bodyPart: "back", equipment: "dumbbell",
                              target: "traps", secondary: ["shoulders"])
         let w = Workout(startedAt: Date(timeIntervalSince1970: 0), name: "W", entries: [
@@ -85,7 +120,7 @@ struct MuscleInvolvementTests {
         ])
         let loads = MuscleLoads.of(w) { _ in shrug }
         #expect(loads[.traps] == MuscleLoads.Load(sets: 3, load: 3))
-        #expect(loads[.shoulders] == MuscleLoads.Load(sets: 1.5, load: 0)) // counted for the week, not for recovery
-        #expect(loads[.forearms] == MuscleLoads.Load(sets: 0, load: 0.75))
+        #expect(loads[.shoulders] == nil) // the library lists shoulders under a shrug: no set, no load
+        #expect(loads[.forearms] == MuscleLoads.Load(sets: 0, load: 0.75)) // a helper tires, but counts no set
     }
 }

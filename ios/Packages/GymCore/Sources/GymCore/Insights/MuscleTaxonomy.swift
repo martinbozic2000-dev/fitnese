@@ -14,7 +14,9 @@ public struct MuscleContribution: Equatable, Sendable {
     }
 }
 
-/// Maps the exercise library's muscle strings (`tg` target, `sm` secondary muscles) onto `MuscleGroup`s.
+/// Maps the exercise library's muscle strings (`tg` target, `sm` secondary muscles) onto `MuscleGroup`s. These are
+/// the library's own roles (the muscle filter and the workout builder go by them); recovery, the muscle map and the
+/// weekly sets read the movement instead (`MuscleInvolvement`).
 /// Keep in sync with `server/src/shared/insights.ts` (the shared fixture `fixtures/insights.json` checks).
 public enum MuscleTaxonomy {
     public static let primaryWeight = 1.0
