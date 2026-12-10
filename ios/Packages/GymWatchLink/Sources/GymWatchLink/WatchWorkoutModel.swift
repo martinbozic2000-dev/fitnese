@@ -33,6 +33,11 @@ public final class WatchWorkoutModel {
     private var edit: (setId: UUID, weight: Double?, reps: Int?)?
     /// The reps the watch counted for the shown set (`RepCounter`), dropped when another set is shown.
     private var counted: (setId: UUID, reps: Int)?
+    /// The set whose counted reps wait in their own window to be confirmed (owner, 2026-12-10): the watch found a
+    /// set's reps and they have stopped. Nil when no window is asked for.
+    public private(set) var confirmingSetId: UUID?
+    /// When the shown set's window was last closed: it opens again only for reps done after that.
+    private var closedConfirmation: (setId: UUID, at: Date)?
     /// When the done sets last grew, as far as this watch saw (a set logged on the phone with no rest after it).
     private var doneSetsGrewAt: Date?
     private var pending: (setId: UUID, since: Date)?
@@ -77,6 +82,8 @@ public final class WatchWorkoutModel {
         state = newState
         if let edit, edit.setId != newState.workout?.next?.setId { self.edit = nil }
         if let counted, counted.setId != newState.workout?.next?.setId { self.counted = nil }
+        if let confirmingSetId, confirmingSetId != newState.workout?.next?.setId { self.confirmingSetId = nil }
+        if let closed = closedConfirmation, closed.setId != newState.workout?.next?.setId { closedConfirmation = nil }
         // Any answer from the phone ends the wait: the set was logged (another set is shown) or the tap didn't apply
         // (the phone sends its state back). A repeated tap is harmless — the phone ignores a set that isn't next.
         clearPending()
@@ -120,14 +127,45 @@ public final class WatchWorkoutModel {
     }
 
     /// What the watch counted since the last logged set, for `setId` (ignored unless that is still the shown set).
-    /// Nil: nothing counted (yet), the planned reps show again.
-    public func setCountedReps(_ reps: Int?, for setId: UUID) {
+    /// Nil: nothing counted (yet), the planned reps show again — unless the count is waiting to be confirmed, then it
+    /// stays (the set's motion has only slid out of the stretch that is counted).
+    /// - Parameter lastRepAt: when the last counted rep was, once the reps have stopped (`repsHaveStopped`); nil
+    ///   while the set may still go on. With it the count asks to be confirmed (`confirmingSetId`).
+    public func setCountedReps(_ reps: Int?, for setId: UUID, lastRepAt: Date? = nil) {
         guard let next, next.setId == setId, next.canLog else { return }
         if let reps, Self.countedRepsRange.contains(reps) {
             if counted?.setId != setId || counted?.reps != reps { counted = (setId, reps) }
-        } else if counted != nil {
+            if let lastRepAt { askToConfirm(setId, lastRepAt: lastRepAt) }
+        } else if counted != nil, confirmingSetId != setId {
             counted = nil
         }
+    }
+
+    // MARK: Confirming the counted reps
+
+    /// The reps count as stopped once this long has passed since the last one, or `stoppedPeriods` of the set's own
+    /// pace when that is longer (a slow rep takes over four seconds: the window must not open between two of them).
+    public static let stoppedQuiet: TimeInterval = 4
+    public static let stoppedPeriods = 1.8
+
+    /// Whether a set's reps have stopped: `quiet` seconds since the last one, at `period` seconds a rep.
+    public static func repsHaveStopped(quiet: TimeInterval, period: TimeInterval) -> Bool {
+        quiet >= max(stoppedQuiet, stoppedPeriods * period)
+    }
+
+    /// Opens the window once per run of reps: not while it is open or the set is being logged, and after it was
+    /// closed only for reps done since (closed without confirming means "not now" or "that was no set").
+    private func askToConfirm(_ setId: UUID, lastRepAt: Date) {
+        guard confirmingSetId != setId, !isLogging else { return }
+        if let closed = closedConfirmation, closed.setId == setId, lastRepAt <= closed.at { return }
+        confirmingSetId = setId
+    }
+
+    /// The shown set's window closed — confirmed, or put away (the set's editor opened by hand counts too).
+    public func closeConfirmation() {
+        confirmingSetId = nil
+        guard let setId = next?.setId else { return }
+        closedConfirmation = (setId, now())
     }
 
     /// When the set before the shown one was logged: the motion since then is the shown set's. The rest starts with
@@ -172,6 +210,9 @@ public final class WatchWorkoutModel {
         if sent {
             lastLogSentAt = now()
             startPending(setId: next.setId)
+            // Logged: its reps don't ask to be confirmed again, whatever the phone answers.
+            confirmingSetId = nil
+            closedConfirmation = (next.setId, now())
         }
     }
 

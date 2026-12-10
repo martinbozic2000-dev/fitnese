@@ -107,6 +107,112 @@ import Testing
         #expect(model.countingSeconds(at: clock.now) == nil)
     }
 
+    // MARK: Confirming the counted reps (their own window, owner 2026-12-10)
+
+    @Test func theWindowOpensOnceTheRepsHaveStopped() {
+        let model = makeModel()
+        model.receive(state())
+        model.setCountedReps(6, for: setId) // the set goes on
+        #expect(model.confirmingSetId == nil)
+        model.setCountedReps(8, for: setId, lastRepAt: clock.now.addingTimeInterval(-5))
+        #expect(model.confirmingSetId == setId)
+        #expect(model.reps == 8)
+        // Confirmed from the window: logged with the counted reps, and the window isn't asked for again.
+        model.logSet()
+        #expect(sender.actions == [.logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20, unit: .kg,
+                                           reps: 8)])
+        #expect(model.confirmingSetId == nil)
+        model.closeConfirmation()
+        clock.now += 6 // the phone hasn't answered, the same reps are counted again
+        model.setCountedReps(8, for: setId, lastRepAt: clock.now.addingTimeInterval(-11))
+        #expect(model.confirmingSetId == nil)
+    }
+
+    @Test func repsStopAfterFourSecondsOrNearlyTwoOfTheirOwnPeriods() {
+        #expect(!WatchWorkoutModel.repsHaveStopped(quiet: 3.9, period: 2))
+        #expect(WatchWorkoutModel.repsHaveStopped(quiet: 4, period: 2))
+        // Slow reps (4.5 s each): four seconds without one is still inside the set.
+        #expect(!WatchWorkoutModel.repsHaveStopped(quiet: 8, period: 4.5))
+        #expect(WatchWorkoutModel.repsHaveStopped(quiet: 8.1, period: 4.5))
+    }
+
+    @Test func aClosedWindowOpensAgainOnlyForRepsDoneAfterIt() {
+        let model = makeModel()
+        model.receive(state())
+        let firstRun = clock.now.addingTimeInterval(-5)
+        model.setCountedReps(5, for: setId, lastRepAt: firstRun)
+        #expect(model.confirmingSetId == setId)
+        model.closeConfirmation() // put away without confirming: that was no set, or not now
+        #expect(model.confirmingSetId == nil)
+        #expect(model.reps == 5) // the card still offers the count
+        clock.now += 3
+        model.setCountedReps(5, for: setId, lastRepAt: firstRun) // the same reps, counted again
+        #expect(model.confirmingSetId == nil)
+        clock.now += 40
+        model.setCountedReps(9, for: setId) // the real set, going on
+        #expect(model.confirmingSetId == nil)
+        clock.now += 6
+        model.setCountedReps(10, for: setId, lastRepAt: clock.now.addingTimeInterval(-5))
+        #expect(model.confirmingSetId == setId)
+        #expect(model.reps == 10)
+    }
+
+    @Test func theCountStaysWhileItWaitsToBeConfirmed() {
+        let model = makeModel()
+        model.receive(state())
+        model.setCountedReps(8, for: setId, lastRepAt: clock.now.addingTimeInterval(-5))
+        model.setCountedReps(nil, for: setId) // the set's motion slid out of the counted stretch
+        #expect(model.reps == 8)
+        #expect(model.confirmingSetId == setId)
+        model.setCountedReps(9, for: setId, lastRepAt: clock.now.addingTimeInterval(-5)) // a newer count still shows
+        #expect(model.reps == 9)
+        model.closeConfirmation()
+        model.setCountedReps(nil, for: setId) // closed: as before, nothing counted means the planned reps
+        #expect(model.reps == 10)
+    }
+
+    @Test func theOwnersChangeInTheWindowIsWhatGetsLogged() {
+        let model = makeModel()
+        model.receive(state())
+        model.setCountedReps(8, for: setId, lastRepAt: clock.now.addingTimeInterval(-5))
+        model.stepReps(by: -1)
+        model.setCountedReps(8, for: setId, lastRepAt: clock.now.addingTimeInterval(-8))
+        #expect(model.reps == 7)
+        #expect(!model.showsCountedReps)
+        model.logSet()
+        #expect(sender.actions.last == .logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20,
+                                               unit: .kg, reps: 7))
+    }
+
+    @Test func theWindowIsForTheShownSetOnly() {
+        let model = makeModel()
+        model.receive(state())
+        model.setCountedReps(8, for: UUID(), lastRepAt: clock.now.addingTimeInterval(-5))
+        #expect(model.confirmingSetId == nil)
+        model.setCountedReps(8, for: setId, lastRepAt: clock.now.addingTimeInterval(-5))
+        clock.now += 1
+        let nextSet = UUID()
+        model.receive(state(setId: nextSet)) // logged on the phone: nothing left to confirm
+        #expect(model.confirmingSetId == nil)
+        // The next set's own reps ask again, also right after the window of the one before closed.
+        model.closeConfirmation()
+        clock.now += 60
+        model.setCountedReps(9, for: nextSet, lastRepAt: clock.now.addingTimeInterval(-5))
+        #expect(model.confirmingSetId == nextSet)
+    }
+
+    @Test func noWindowForASetThePhoneLogsOrWhileOneIsBeingLogged() {
+        let model = makeModel()
+        model.receive(state(canLog: false))
+        model.setCountedReps(8, for: setId, lastRepAt: clock.now.addingTimeInterval(-5))
+        #expect(model.confirmingSetId == nil)
+        clock.now += 1
+        model.receive(state())
+        model.logSet() // ✓ on the card, before the window opened
+        model.setCountedReps(8, for: setId, lastRepAt: clock.now.addingTimeInterval(-5))
+        #expect(model.confirmingSetId == nil)
+    }
+
     // MARK: The stretch a set is counted in
 
     @Test func countingStartsWhenTheSetBeforeWasLogged() {

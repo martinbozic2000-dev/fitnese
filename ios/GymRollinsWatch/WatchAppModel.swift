@@ -118,17 +118,33 @@ final class WatchAppModel {
         }
     }
 
+    /// Once the counted reps have stopped the set looks done: its window opens by itself, with a tap on the wrist,
+    /// and waits to be confirmed (owner, 2026-12-10).
     private func countReps() async {
         guard motion.isRecording, let setId = workout.next?.setId,
               let seconds = workout.countingSeconds(at: Date()) else { return }
-        let group = await Self.lastSet(in: motion.repSamples, seconds: seconds)
-        workout.setCountedReps(group?.reps, for: setId)
+        let counted = await Self.lastSet(in: motion.repSamples, seconds: seconds)
+        let wasAsking = workout.confirmingSetId
+        var lastRepAt: Date?
+        if let counted, WatchWorkoutModel.repsHaveStopped(quiet: counted.quiet, period: counted.group.period) {
+            lastRepAt = Date().addingTimeInterval(-counted.quiet)
+        }
+        workout.setCountedReps(counted?.group.reps, for: setId, lastRepAt: lastRepAt)
+        if let asking = workout.confirmingSetId, asking != wasAsking {
+            WKInterfaceDevice.current().play(.directionUp)
+        }
     }
 
-    /// Off the main actor: a few milliseconds of arithmetic over three minutes of motion.
-    private nonisolated static func lastSet(in samples: RepSampleBuffer, seconds: TimeInterval) async -> RepGroup? {
-        await Task.detached(priority: .utility) {
-            RepCounter.lastSet(channels: samples.latest(seconds: seconds), rate: samples.rate)
+    /// The last set in the newest `seconds` of motion, and how long ago its last rep was. Off the main actor: a few
+    /// milliseconds of arithmetic over three minutes of motion.
+    private nonisolated static func lastSet(in samples: RepSampleBuffer,
+                                            seconds: TimeInterval) async -> (group: RepGroup, quiet: TimeInterval)? {
+        await Task.detached(priority: .utility) { () -> (group: RepGroup, quiet: TimeInterval)? in
+            let channels = samples.latest(seconds: seconds)
+            guard let group = RepCounter.lastSet(channels: channels, rate: samples.rate) else { return nil }
+            // The stretch ends now; it may be shorter than asked for (recording started later).
+            let length = Double(channels.first?.count ?? 0) / samples.rate
+            return (group, max(0, length - group.end))
         }.value
     }
 

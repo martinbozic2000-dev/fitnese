@@ -9,8 +9,8 @@ import SwiftUI
 struct SetPageView: View {
     @Environment(WatchAppModel.self) private var app
     let workout: WatchWorkout
-    /// The set whose editor is open.
-    @State private var editing: EditedSet?
+    /// The set whose window (`SetEditorSheet`) is open; the pages view presents it.
+    @Binding var editing: EditedSet?
 
     struct EditedSet: Identifiable { let id: UUID }
 
@@ -45,7 +45,6 @@ struct SetPageView: View {
                 withAnimation { proxy.scrollTo(shown, anchor: .top) }
             }
         }
-        .sheet(item: $editing) { set in SetEditorSheet(setId: set.id) }
     }
 
     /// The open exercise: its name, its sets and "+ Serija".
@@ -262,6 +261,8 @@ enum SetTitle {
 
 /// The set's own screen (Motra's): the exercise, reps and weight each between − and + (and on the Digital Crown: tap
 /// a number to pick which one it turns), and a green Potrdi. Closes when the set is logged or another becomes next.
+/// Opened with a tap on the set's card — or by itself once the watch has counted a set's reps and they have stopped
+/// (owner, 2026-12-10): then the reps are the counted ones ("PREŠTETO" under them) and wait to be confirmed.
 struct SetEditorSheet: View {
     enum Field: Hashable { case reps, weight }
 
@@ -299,7 +300,8 @@ struct SetEditorSheet: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
-                stepperRow(.reps, text: "\(app.workout.reps ?? next.reps)", unit: "PON.")
+                stepperRow(.reps, text: "\(app.workout.reps ?? next.reps)",
+                           unit: app.workout.showsCountedReps ? "PREŠTETO" : "PON.")
                 stepperRow(.weight, text: WatchFormat.weight(app.workout.weight ?? next.weight),
                            unit: next.grid.unit.rawValue.uppercased())
                 DoubleTapArming { armed in

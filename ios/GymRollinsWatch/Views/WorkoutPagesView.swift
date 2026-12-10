@@ -4,15 +4,19 @@ import SwiftUI
 /// The running workout, three pages side by side (swipe): controls on the left, the sets in the middle (where it opens),
 /// time, calories, heart rate and the total lifted on the right.
 struct WorkoutPagesView: View {
+    @Environment(WatchAppModel.self) private var app
     let workout: WatchWorkout
     @State private var page = Page.sets
+    /// The set whose window is open: by a tap on its card, or by itself for counted reps to be confirmed. Presented
+    /// from here, above the pages, so it opens whichever page is shown.
+    @State private var editing: SetPageView.EditedSet?
 
     enum Page: Hashable { case controls, sets, metrics }
 
     var body: some View {
         TabView(selection: $page) {
             ControlsPageView(workout: workout).tag(Page.controls)
-            SetPageView(workout: workout).tag(Page.sets)
+            SetPageView(workout: workout, editing: $editing).tag(Page.sets)
             MetricsPageView(workout: workout).tag(Page.metrics)
         }
         .tabViewStyle(.page)
@@ -20,6 +24,13 @@ struct WorkoutPagesView: View {
             WorkoutClockText(workout: workout).foregroundStyle(WatchTheme.accent)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editing, onDismiss: { app.workout.closeConfirmation() }) { set in
+            SetEditorSheet(setId: set.id)
+        }
+        // The watch counted a set's reps and they have stopped: its window opens to be confirmed.
+        .onChange(of: app.workout.confirmingSetId, initial: true) { _, setId in
+            if let setId, editing?.id != setId { editing = SetPageView.EditedSet(id: setId) }
+        }
     }
 }
 

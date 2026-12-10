@@ -209,7 +209,9 @@ phone then doesn't export its own copy — one Health workout per workout.
 **Counted reps.** While the session runs, the watch counts the reps of the set just done from the wrist's motion
 (`RepCounter` in GymWatchLink: gravity and acceleration at rep speeds, a repeating stretch, the peaks along its main
 direction) and offers them on the set's card in place of the planned ones, marked with a small wave. It only
-suggests: ✓ logs what the card shows, and a tap opens the editor to correct it. On the owner's first two recorded
+suggests: ✓ logs what the card shows, and a tap opens the editor to correct it. Once the counted reps have stopped
+(four seconds without one, longer for slow reps) that editor opens by itself with a tap on the wrist and waits to be
+confirmed; closed without confirming, it opens again only for reps done after that. On the owner's first two recorded
 workouts (33 sets) it was within one rep on about three sets of four; the recordings themselves stay out of the repo,
 so its tests run on made-up motion.
 
