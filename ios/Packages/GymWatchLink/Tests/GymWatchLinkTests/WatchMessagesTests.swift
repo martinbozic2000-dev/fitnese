@@ -36,7 +36,9 @@ import Testing
         .startToday,
         .healthClaim(workoutId: UUID()),
         .healthRecorded(workoutId: UUID(), averageHeartRate: 121.5, maxHeartRate: 162),
-        .requestState
+        .requestState,
+        .repCount(workoutId: UUID(), setId: UUID(), counted: 9, planned: 10, onWatch: true),
+        .repCount(workoutId: UUID(), setId: UUID(), counted: nil, planned: 12, onWatch: false)
     ])
     func everyCommandRoundTrips(_ action: WatchAction) throws {
         let command = WatchCommand(id: UUID(), issuedAt: Self.start, action: action)
@@ -99,6 +101,8 @@ import Testing
         #expect(WatchAction.healthClaim(workoutId: id).workoutId == id)
         #expect(WatchAction.skipRest(workoutId: id, entryId: nil, restStartedAt: Self.start).workoutId == id)
         #expect(WatchAction.startToday.workoutId == nil)
+        #expect(WatchAction.repCount(workoutId: id, setId: UUID(), counted: nil, planned: 8, onWatch: true)
+            .workoutId == id)
     }
 
     /// A finished exercise goes to the very bottom of the watch's list; the one shown stays put (owner, 2026-12-06).

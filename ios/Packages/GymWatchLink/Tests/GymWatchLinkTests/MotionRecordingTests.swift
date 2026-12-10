@@ -168,4 +168,93 @@ import Testing
         ])
         #expect(try MotionLabels.decode(labels.jsonData()) == labels)
     }
+
+    // MARK: What the watch counted, in the labels
+
+    static func doneSet(watch: RepCountEntry?) -> MotionLabels.DoneSet {
+        MotionLabels.DoneSet(setId: UUID(), exerciseId: "bench", exerciseName: "Bench Press", exerciseNumber: 1,
+                             setNumber: 1, reps: 8, weightKg: 100, seconds: nil, kind: "working",
+                             completedAt: t0.addingTimeInterval(100), windowStart: t0, windowEnd: t0.addingTimeInterval(103),
+                             recordingStart: t0, watch: watch)
+    }
+
+    static func labels(_ sets: [MotionLabels.DoneSet]) -> MotionLabels {
+        MotionLabels(exportedAt: t0, recordings: [
+            .init(file: "x.fnmo", header: MotionRecordingHeader(workoutId: nil, startedAt: t0), samples: 10,
+                  durationSeconds: 0.18, workout: .init(id: UUID(), name: "Push", startedAt: t0, endedAt: nil, sets: sets))
+        ])
+    }
+
+    @Test func aSetCarriesWhatTheWatchCountedNextToTheLoggedReps() throws {
+        let corrected = Self.doneSet(watch: RepCountEntry(counted: 7, planned: 8, onWatch: true,
+                                                          at: Self.t0.addingTimeInterval(100)))
+        let nothingCounted = Self.doneSet(watch: RepCountEntry(counted: nil, planned: 5, onWatch: false,
+                                                               at: Self.t0.addingTimeInterval(160)))
+        let untold = Self.doneSet(watch: nil)
+        let labels = Self.labels([corrected, nothingCounted, untold])
+        #expect(labels.version == 2)
+        let data = try labels.jsonData()
+        let decoded = try MotionLabels.decode(data)
+        #expect(decoded == labels)
+        let sets = try #require(decoded.recordings.first?.workout?.sets)
+        #expect(sets.map(\.watch?.counted) == [7, nil, nil])
+        #expect(sets.map(\.watch?.planned) == [8, 5, nil])
+        #expect(sets.map(\.watch?.onWatch) == [true, false, nil])
+        // The file says it plainly: a count, no count (the key is left out), and nothing told at all.
+        let json = try #require(String(data: data, encoding: .utf8))
+        #expect(json.contains("\"counted\" : 7"))
+        #expect(json.components(separatedBy: "\"counted\"").count == 2)
+        #expect(json.components(separatedBy: "\"watch\"").count == 3)
+    }
+
+    @Test func labelsFromBeforeTheCountsStillRead() throws {
+        // Version 1 (exports up to 2026-12-10): sets without `watch`.
+        var json = try #require(String(data: Self.labels([Self.doneSet(watch: nil)]).jsonData(), encoding: .utf8))
+        json = json.replacingOccurrences(of: "\"version\" : 2", with: "\"version\" : 1")
+        #expect(!json.contains("\"watch\""))
+        let decoded = try MotionLabels.decode(Data(json.utf8))
+        #expect(decoded.version == 1)
+        #expect(decoded.recordings.first?.workout?.sets.first?.watch == nil)
+    }
+}
+
+@Suite struct RepCountLedgerTests {
+    static let t0 = Date(timeIntervalSince1970: 1_790_000_000)
+
+    static func entry(_ counted: Int?, at seconds: TimeInterval = 0) -> RepCountEntry {
+        RepCountEntry(counted: counted, planned: 10, onWatch: true, at: t0.addingTimeInterval(seconds))
+    }
+
+    @Test func keepsOneEntryPerSetTheLatestOne() {
+        var ledger = RepCountLedger()
+        let set = UUID()
+        ledger.record(Self.entry(8), for: set)
+        ledger.record(Self.entry(9, at: 5), for: set)
+        #expect(ledger.entries.count == 1)
+        #expect(ledger[set]?.counted == 9)
+        #expect(ledger[UUID()] == nil)
+    }
+
+    @Test func pastItsLimitTheOldestGo() {
+        var ledger = RepCountLedger()
+        let sets = (0..<5).map { _ in UUID() }
+        for (index, set) in sets.enumerated() { ledger.record(Self.entry(index + 4, at: Double(index)), for: set, limit: 3) }
+        #expect(ledger.entries.count == 3)
+        #expect(ledger[sets[0]] == nil && ledger[sets[1]] == nil)
+        #expect(sets[2...].allSatisfy { ledger[$0] != nil })
+        // An entry older than everything kept still gets in (a late delivery); the next oldest makes room.
+        let late = UUID()
+        ledger.record(Self.entry(6, at: -100), for: late, limit: 3)
+        #expect(ledger[late]?.counted == 6)
+        #expect(ledger.entries.count == 3)
+    }
+
+    @Test func roundTripsAsJSON() throws {
+        var ledger = RepCountLedger()
+        ledger.record(Self.entry(12), for: UUID())
+        ledger.record(RepCountEntry(counted: nil, planned: 15, onWatch: false, at: Self.t0.addingTimeInterval(60)),
+                      for: UUID())
+        #expect(try RepCountLedger.decode(ledger.jsonData()) == ledger)
+        #expect((try? RepCountLedger.decode(Data("not json".utf8))) == nil)
+    }
 }

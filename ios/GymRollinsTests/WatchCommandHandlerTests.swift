@@ -16,6 +16,7 @@ import Testing
         var claims: [UUID] = []
         var recorded: [UUID] = []
         var heartRates: [Int] = []
+        var counts: [(setId: UUID, entry: RepCountEntry)] = []
     }
 
     let clock = Fixture.Clock()
@@ -35,7 +36,8 @@ import Testing
             },
             acceptClaim: { recorder.claims.append($0) },
             recorded: { recorder.recorded.append($0) },
-            heartRate: { _, bpm in recorder.heartRates.append(bpm) }))
+            heartRate: { _, bpm in recorder.heartRates.append(bpm) },
+            repCount: { setId, entry in recorder.counts.append((setId: setId, entry: entry)) }))
     }
 
     private func command(_ action: WatchAction) -> WatchCommand {
@@ -59,6 +61,36 @@ import Testing
         #expect(handler.handle(command(.heartRate(workoutId: UUID(), bpm: 130))) == .ignored, "another workout")
         #expect(handler.handle(command(.heartRate(workoutId: s.workout.id, bpm: 400))) == .ignored, "not a heart rate")
         #expect(recorder.heartRates == [128, 128])
+    }
+
+    @Test func whatTheWatchCountedIsKeptForASetOfTheRunningWorkoutAndLogsNothing() {
+        let s = Fixture.makeSession(clock)
+        recorder.session = s
+        let handler = makeHandler()
+        let set = s.workout.entries[0].sets[0]
+        let told = command(.repCount(workoutId: s.workout.id, setId: set.id, counted: 7, planned: 8, onWatch: true))
+        #expect(handler.handle(told) == .applied)
+        #expect(recorder.counts.count == 1)
+        #expect(recorder.counts.first?.setId == set.id)
+        #expect(recorder.counts.first?.entry == RepCountEntry(counted: 7, planned: 8, onWatch: true, at: clock.now))
+        #expect(handler.handle(told) == .duplicate)
+        // Nothing counted is told too (the set was logged as planned, or on the phone).
+        let nothing = command(.repCount(workoutId: s.workout.id, setId: set.id, counted: nil, planned: 8,
+                                        onWatch: false))
+        #expect(handler.handle(nothing) == .applied)
+        #expect(recorder.counts.count == 2)
+        #expect(recorder.counts.last?.entry.counted == nil)
+        #expect(recorder.counts.last?.entry.onWatch == false)
+        // Another workout, a set that isn't this workout's, a count that is no rep count: not kept.
+        #expect(handler.handle(command(.repCount(workoutId: UUID(), setId: set.id, counted: 7, planned: 8,
+                                                 onWatch: true))) == .ignored)
+        #expect(handler.handle(command(.repCount(workoutId: s.workout.id, setId: UUID(), counted: 7, planned: 8,
+                                                 onWatch: true))) == .ignored)
+        #expect(handler.handle(command(.repCount(workoutId: s.workout.id, setId: set.id, counted: 5_000, planned: 8,
+                                                 onWatch: true))) == .ignored)
+        #expect(recorder.counts.count == 2)
+        // The set itself is logged by its own command only.
+        #expect(!s.workout.entries[0].sets[0].done)
     }
 
     @Test func aLiveHeartRateIsShownWhileFreshAndForItsWorkoutOnly() {

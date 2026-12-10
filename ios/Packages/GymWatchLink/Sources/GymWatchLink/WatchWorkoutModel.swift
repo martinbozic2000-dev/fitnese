@@ -40,6 +40,8 @@ public final class WatchWorkoutModel {
     private var closedConfirmation: (setId: UUID, at: Date)?
     /// When the done sets last grew, as far as this watch saw (a set logged on the phone with no rest after it).
     private var doneSetsGrewAt: Date?
+    /// The set this watch last told the phone its count of (`reportCount`), so each set is reported once.
+    private var countReportedFor: UUID?
     private var pending: (setId: UUID, since: Date)?
     /// Clears `pending` once `pendingTimeout` passes without an answer, so the screen stops showing "Logging…" by
     /// itself (`isLogging` alone depends on the time, which nothing observes).
@@ -75,9 +77,15 @@ public final class WatchWorkoutModel {
             lastEntryId = nil
             lastLogSentAt = nil
             doneSetsGrewAt = nil
+            countReportedFor = nil
         } else if let before = state?.workout?.doneSetCount, let after = newState.workout?.doneSetCount,
                   state?.workout?.id == newState.workout?.id, after > before {
             doneSetsGrewAt = now()
+            // The shown set got done without this watch's Log set (logged on the phone): what the watch had
+            // counted for it by then still goes to the phone.
+            if let workout, let shown = workout.next, shown.canLog, shown.setId != newState.workout?.next?.setId {
+                reportCount(workoutId: workout.id, set: shown, onWatch: false)
+            }
         }
         state = newState
         if let edit, edit.setId != newState.workout?.next?.setId { self.edit = nil }
@@ -213,6 +221,18 @@ public final class WatchWorkoutModel {
             // Logged: its reps don't ask to be confirmed again, whatever the phone answers.
             confirmingSetId = nil
             closedConfirmation = (next.setId, now())
+            reportCount(workoutId: workout.id, set: next, onWatch: true)
+        }
+    }
+
+    /// Tells the phone what the watch counted for `set` (nil: nothing) next to its planned reps, once per set. The
+    /// phone keeps it for the motion export: next to the logged reps it shows where the owner corrected the count,
+    /// which is what the counter is tuned on (owner, 2026-12-10).
+    private func reportCount(workoutId: UUID, set: WatchNextSet, onWatch: Bool) {
+        guard countReportedFor != set.setId else { return }
+        let reps = counted?.setId == set.setId ? counted?.reps : nil
+        if send(.repCount(workoutId: workoutId, setId: set.setId, counted: reps, planned: set.reps, onWatch: onWatch)) {
+            countReportedFor = set.setId
         }
     }
 

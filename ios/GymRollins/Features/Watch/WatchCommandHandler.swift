@@ -35,6 +35,8 @@ final class WatchCommandHandler {
         var finish: @MainActor (UUID) -> Bool = { _ in false }
         /// The watch's heart rate now, for the running workout.
         var heartRate: @MainActor (UUID, Int) -> Void = { _, _ in }
+        /// What the watch counted for a set of the running workout as it was logged.
+        var repCount: @MainActor (UUID, RepCountEntry) -> Void = { _, _ in }
     }
 
     static let ledgerKey = "watchCommandLedger"
@@ -78,6 +80,16 @@ final class WatchCommandHandler {
             guard let session = hooks.session(), session.workout.id == workoutId, session.workout.endedAt == nil,
                   (25...250).contains(bpm) else { return .ignored }
             hooks.heartRate(workoutId, bpm)
+            return .applied
+        case .repCount(let workoutId, let setId, let counted, let planned, let onWatch):
+            // Kept for the motion export only: the set itself is logged by its own command (or on the phone).
+            guard let session = hooks.session(), session.workout.id == workoutId,
+                  session.workout.entries.contains(where: { $0.sets.contains { $0.id == setId } }),
+                  DomainLimits.setReps.contains(planned),
+                  counted.map({ DomainLimits.setReps.contains($0) }) ?? true else {
+                return .ignored
+            }
+            hooks.repCount(setId, RepCountEntry(counted: counted, planned: planned, onWatch: onWatch, at: issuedAt))
             return .applied
         case .startToday:
             guard hooks.session() == nil else { return .ignored }
@@ -151,7 +163,7 @@ final class WatchCommandHandler {
             return .showExercise(workoutId: workoutId, fromEntryId: fromEntryId,
                                  step: direction == .next ? .next : .previous)
         case .startToday, .startRoutine, .addSet, .togglePause, .finish, .healthClaim, .healthRecorded, .requestState,
-             .showEntry, .heartRate:
+             .showEntry, .heartRate, .repCount:
             return nil
         }
     }

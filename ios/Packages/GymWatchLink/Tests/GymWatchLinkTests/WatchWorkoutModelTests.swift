@@ -14,6 +14,22 @@ final class FakeSender: WatchCommandSending {
     }
 
     var actions: [WatchAction] { sent.map(\.command.action) }
+
+    /// The Log set commands alone (each is followed by what the watch counted for the set, `repCount`).
+    var logs: [WatchAction] {
+        actions.filter {
+            if case .logSet = $0 { return true }
+            return false
+        }
+    }
+
+    /// What the watch told the phone it counted, set by set.
+    var counts: [WatchAction] {
+        actions.filter {
+            if case .repCount = $0 { return true }
+            return false
+        }
+    }
 }
 
 @MainActor
@@ -84,8 +100,8 @@ final class FakeSender: WatchCommandSending {
         #expect(model.weight == 145)
         #expect(model.reps == 6)
         model.logSet()
-        #expect(sender.actions.last == .logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 145,
-                                               unit: .lb, reps: 6))
+        #expect(sender.actions.first == .logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 145,
+                                                unit: .lb, reps: 6))
         model.receive(state(setId: UUID(), sentAt: clock.now.addingTimeInterval(1)))
         #expect(model.weight == 135)
         #expect(model.reps == 8)
@@ -96,11 +112,12 @@ final class FakeSender: WatchCommandSending {
         model.receive(state())
         model.logSet()
         model.logSet()
-        #expect(sender.sent.count == 1)
+        #expect(sender.logs.count == 1)
         #expect(model.isLogging)
         clock.now = clock.now.addingTimeInterval(WatchWorkoutModel.pendingTimeout + 1)
         model.logSet() // the phone never answered: allow a retry (the phone ignores a duplicate anyway)
-        #expect(sender.sent.count == 2)
+        #expect(sender.logs.count == 2)
+        #expect(sender.sent.count == 3, "and the set's count went to the phone once, with the first tap")
     }
 
     @Test func thePhonesAnswerEndsTheWaitEvenWhenTheTapDidntApply() {

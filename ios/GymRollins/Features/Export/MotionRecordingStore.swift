@@ -19,6 +19,28 @@ enum MotionRecordingStore {
 
     static var count: Int { files().count }
 
+    // MARK: What the watch counted
+
+    /// Next to the recordings, so erasing them erases it too. Not a recording's name, so `files()` leaves it out.
+    nonisolated static var countsFile: URL { directory.appendingPathComponent("rep-counts.json") }
+
+    /// What the watch counted for each set (`WatchAction.repCount`); empty when nothing was kept or it doesn't read.
+    static func counts() -> RepCountLedger {
+        guard let data = try? Data(contentsOf: countsFile) else { return RepCountLedger() }
+        return (try? RepCountLedger.decode(data)) ?? RepCountLedger()
+    }
+
+    static func record(_ entry: RepCountEntry, for setId: UUID) {
+        var ledger = counts()
+        ledger.record(entry, for: setId)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try ledger.jsonData().write(to: countsFile, options: .atomic)
+        } catch {
+            AppEnvironment.log.error("Saving the watch's rep count failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     static func removeAll() {
         let fm = FileManager.default
         guard fm.fileExists(atPath: directory.path) else { return }
@@ -28,8 +50,9 @@ enum MotionRecordingStore {
     }
 
     /// labels.json for `files`: each recording's workout (the watch's, else the one it overlaps most) with its done
-    /// sets and their windows. A file that doesn't read is left out.
-    static func labels(files: [URL], workouts: [Workout], exerciseName: (String) -> String, now: Date) -> MotionLabels {
+    /// sets, their windows and what the watch counted for each (`counts`). A file that doesn't read is left out.
+    static func labels(files: [URL], workouts: [Workout], exerciseName: (String) -> String, now: Date,
+                       counts: RepCountLedger = RepCountLedger()) -> MotionLabels {
         let candidates = workouts.compactMap { workout -> MotionWorkoutMatch.Candidate? in
             let end = workout.endedAt ?? workout.entries.flatMap(\.sets).compactMap(\.completedAt).max()
             return end.map { MotionWorkoutMatch.Candidate(id: workout.id, start: workout.startedAt, end: $0) }
@@ -46,13 +69,15 @@ enum MotionRecordingStore {
             recordings.append(MotionLabels.Recording(
                 file: file.lastPathComponent, header: header, samples: recording.samples.count,
                 durationSeconds: recording.duration,
-                workout: workout.map { labeled($0, recordingStart: header.startedAt, exerciseName: exerciseName) }))
+                workout: workout.map {
+                    labeled($0, recordingStart: header.startedAt, exerciseName: exerciseName, counts: counts)
+                }))
         }
         return MotionLabels(exportedAt: now, recordings: recordings)
     }
 
-    private static func labeled(_ workout: Workout, recordingStart: Date,
-                                exerciseName: (String) -> String) -> MotionLabels.Workout {
+    private static func labeled(_ workout: Workout, recordingStart: Date, exerciseName: (String) -> String,
+                                counts: RepCountLedger) -> MotionLabels.Workout {
         let completions = workout.entries.flatMap(\.sets).compactMap { set -> (setId: UUID, completedAt: Date)? in
             guard set.done, let at = set.completedAt else { return nil }
             return (set.id, at)
@@ -67,7 +92,7 @@ enum MotionRecordingStore {
                     setId: set.id, exerciseId: entry.exerciseId, exerciseName: exerciseName(entry.exerciseId),
                     exerciseNumber: entryIndex + 1, setNumber: setIndex + 1, reps: set.reps, weightKg: set.weightKg,
                     seconds: set.sec, kind: kind(set), completedAt: completedAt, windowStart: window.start,
-                    windowEnd: window.end, recordingStart: recordingStart))
+                    windowEnd: window.end, recordingStart: recordingStart, watch: counts[set.id]))
             }
         }
         sets.sort { $0.completedAt < $1.completedAt }

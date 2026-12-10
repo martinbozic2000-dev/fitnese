@@ -40,8 +40,68 @@ import Testing
         #expect(model.countedReps == 8)
         #expect(model.showsCountedReps)
         model.logSet()
-        #expect(sender.actions == [.logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20, unit: .kg,
-                                           reps: 8)])
+        #expect(sender.logs == [.logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20, unit: .kg,
+                                        reps: 8)])
+    }
+
+    // MARK: What the watch counted goes to the phone
+
+    @Test func aLoggedSetTellsThePhoneWhatWasCountedAndPlanned() {
+        let model = makeModel()
+        model.receive(state())
+        model.setCountedReps(8, for: setId)
+        model.stepReps(by: 1) // the owner's own number is what gets logged; the count is reported as it was
+        model.logSet()
+        #expect(sender.actions == [
+            .logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20, unit: .kg, reps: 9),
+            .repCount(workoutId: workoutId, setId: setId, counted: 8, planned: 10, onWatch: true)
+        ])
+    }
+
+    @Test func aSetWithNothingCountedSaysSo() {
+        let model = makeModel()
+        model.receive(state())
+        model.logSet()
+        #expect(sender.counts == [.repCount(workoutId: workoutId, setId: setId, counted: nil, planned: 10,
+                                            onWatch: true)])
+    }
+
+    @Test func aSetLoggedOnThePhoneStillTellsWhatTheWatchCounted() {
+        let model = makeModel()
+        model.receive(state(doneSets: 1))
+        model.setCountedReps(11, for: setId)
+        clock.now += 2
+        model.receive(state(setId: UUID(), doneSets: 2)) // done on the phone: the next set shows
+        #expect(sender.actions == [.repCount(workoutId: workoutId, setId: setId, counted: 11, planned: 10,
+                                             onWatch: false)])
+    }
+
+    @Test func theCountIsToldOncePerSet() {
+        let model = makeModel()
+        model.receive(state(doneSets: 1))
+        model.setCountedReps(8, for: setId)
+        model.logSet()
+        clock.now += 1
+        model.receive(state(setId: UUID(), doneSets: 2)) // the phone's answer to the watch's own Log set
+        #expect(sender.counts.count == 1)
+        #expect(sender.counts.first == .repCount(workoutId: workoutId, setId: setId, counted: 8, planned: 10,
+                                                 onWatch: true))
+    }
+
+    @Test func anotherExerciseShownWithoutASetDoneTellsNothing() {
+        let model = makeModel()
+        model.receive(state(doneSets: 1))
+        model.setCountedReps(8, for: setId)
+        clock.now += 1
+        model.receive(state(setId: UUID(), doneSets: 1)) // the owner moved to another exercise
+        #expect(sender.sent.isEmpty)
+    }
+
+    @Test func theCountOfASetThatCouldNotBeSentIsNotMarkedAsTold() {
+        let model = makeModel()
+        model.receive(state(canLog: false)) // a timed set: logged on the phone, never counted
+        model.logSet()
+        #expect(sender.sent.isEmpty)
     }
 
     @Test func theCountFollowsTheSetAsItGoesOn() {
@@ -119,8 +179,8 @@ import Testing
         #expect(model.reps == 8)
         // Confirmed from the window: logged with the counted reps, and the window isn't asked for again.
         model.logSet()
-        #expect(sender.actions == [.logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20, unit: .kg,
-                                           reps: 8)])
+        #expect(sender.logs == [.logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20, unit: .kg,
+                                        reps: 8)])
         #expect(model.confirmingSetId == nil)
         model.closeConfirmation()
         clock.now += 6 // the phone hasn't answered, the same reps are counted again
@@ -180,8 +240,10 @@ import Testing
         #expect(model.reps == 7)
         #expect(!model.showsCountedReps)
         model.logSet()
-        #expect(sender.actions.last == .logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20,
-                                               unit: .kg, reps: 7))
+        #expect(sender.logs.last == .logSet(workoutId: workoutId, entryId: entryId, setId: setId, weight: 20,
+                                            unit: .kg, reps: 7))
+        #expect(sender.counts.last == .repCount(workoutId: workoutId, setId: setId, counted: 8, planned: 10,
+                                                onWatch: true), "what was counted, not what he corrected it to")
     }
 
     @Test func theWindowIsForTheShownSetOnly() {

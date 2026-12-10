@@ -280,13 +280,18 @@ public enum WatchAction: Codable, Sendable, Equatable {
     case requestState
     /// The heart rate the watch measures now, for the phone's rest row (sent while the phone is reachable only).
     case heartRate(workoutId: UUID, bpm: Int)
+    /// What the watch had for `setId` when it was logged: the reps it counted (`RepCounter`; nil when it counted
+    /// none) and the reps the set was planned with. `onWatch`: logged with this watch's Log set; false when the watch
+    /// only saw the set get done (logged on the phone). The phone keeps it for the motion export, so the counter can
+    /// be tuned on the owner's own corrections (owner, 2026-12-10).
+    case repCount(workoutId: UUID, setId: UUID, counted: Int?, planned: Int, onWatch: Bool)
 
     public var workoutId: UUID? {
         switch self {
         case .logSet(let id, _, _, _, _, _), .extendRest(let id, _, _, _), .skipRest(let id, _, _),
              .showExercise(let id, _, _), .healthClaim(let id), .healthRecorded(let id, _, _),
              .addSet(let id, _), .togglePause(let id), .finish(let id), .showEntry(let id, _),
-             .heartRate(let id, _):
+             .heartRate(let id, _), .repCount(let id, _, _, _, _):
             id
         case .startToday, .startRoutine, .requestState:
             nil

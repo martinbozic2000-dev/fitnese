@@ -2,7 +2,8 @@ import Foundation
 
 // The phone's motion export (labels.json next to the .fnmo files): every recording with the workout it belongs to and
 // that workout's done sets, each with the stretch of the recording it was done in. The logged reps are the truth a rep
-// counter is tested against.
+// counter is tested against; from version 2 a set also carries what the watch itself had counted and the reps it was
+// planned with (`DoneSet.watch`), which tells a corrected count from an accepted one.
 
 /// The workout a recording belongs to: the one the watch named, else the one it overlaps most.
 public enum MotionWorkoutMatch {
@@ -56,7 +57,8 @@ public enum MotionSetWindows {
 }
 
 public struct MotionLabels: Codable, Sendable, Equatable {
-    public static let currentVersion = 1
+    /// 2: sets carry `watch` (what the watch counted). Version 1 files have none.
+    public static let currentVersion = 2
 
     public let version: Int
     public let exportedAt: Date
@@ -123,10 +125,15 @@ public struct MotionLabels: Codable, Sendable, Equatable {
         public let windowEnd: Date
         public let windowStartSeconds: Double
         public let windowEndSeconds: Double
+        /// What the watch told the phone as the set was logged: the reps it had counted (absent: none), the reps the
+        /// set was planned with, and whether it was logged on the watch. Nil: the watch said nothing about this set
+        /// (a build before `WatchAction.repCount`, or its app wasn't running).
+        public let watch: RepCountEntry?
 
         public init(setId: UUID, exerciseId: String, exerciseName: String, exerciseNumber: Int, setNumber: Int,
                     reps: Int, weightKg: Double, seconds: Int?, kind: String, completedAt: Date, windowStart: Date,
-                    windowEnd: Date, recordingStart: Date) {
+                    windowEnd: Date, recordingStart: Date, watch: RepCountEntry? = nil) {
+            self.watch = watch
             self.setId = setId
             self.exerciseId = exerciseId
             self.exerciseName = exerciseName

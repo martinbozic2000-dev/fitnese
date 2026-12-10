@@ -211,9 +211,13 @@ phone then doesn't export its own copy — one Health workout per workout.
 direction) and offers them on the set's card in place of the planned ones, marked with a small wave. It only
 suggests: ✓ logs what the card shows, and a tap opens the editor to correct it. Once the counted reps have stopped
 (four seconds without one, longer for slow reps) that editor opens by itself with a tap on the wrist and waits to be
-confirmed; closed without confirming, it opens again only for reps done after that. On the owner's first two recorded
-workouts (33 sets) it was within one rep on about three sets of four; the recordings themselves stay out of the repo,
-so its tests run on made-up motion.
+confirmed; closed without confirming, it opens again only for reps done after that. Walking is not counted: a group
+at a stride's pace (up to 1.45 s) whose wrist turns with it is the arm swinging, so neither the card nor the window
+offers it (on four recorded workouts that took the windows that would have opened between sets from 18 to 5, and none
+from the sets). With every logged set the watch also tells the phone what it had counted and what was planned; the
+motion export's labels.json carries it next to the logged reps (`watch`), which is what the counter is tuned on. On
+the owner's first two recorded workouts (33 sets) it was within one rep on about three sets of four; the recordings
+themselves stay out of the repo, so its tests run on made-up motion.
 
 **Install on the watch** (needs Xcode signed in with the team's Apple ID, and the watchOS platform installed in Xcode →
 Settings → Components — ~5 GB, required to deploy to any watch):

@@ -24,7 +24,8 @@ extension ExportService {
             try fm.copyItem(at: file, to: folder.appendingPathComponent(file.lastPathComponent))
         }
         let labels = MotionRecordingStore.labels(files: files, workouts: try workouts.recent(limit: 10_000),
-                                                 exerciseName: exerciseName, now: now())
+                                                 exerciseName: exerciseName, now: now(),
+                                                 counts: MotionRecordingStore.counts())
         try labels.jsonData().write(to: folder.appendingPathComponent("labels.json"), options: .atomic)
         try Self.zip(folder, to: zipURL)
         return zipURL

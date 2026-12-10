@@ -171,6 +171,7 @@ extension AppEnvironment {
             finish: { [weak self] in self?.finishFromWatch($0) ?? false },
             heartRate: { [weak self] id, bpm in
                 self?.liveHeartRate = LiveHeartRate(workoutId: id, bpm: bpm, at: self?.now() ?? Date())
-            })
+            },
+            repCount: { setId, entry in MotionRecordingStore.record(entry, for: setId) })
     }
 }
