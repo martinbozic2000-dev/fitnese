@@ -106,6 +106,71 @@ enum MadeUpMotion {
         #expect(group.reps == 10)
     }
 
+    // MARK: Walking
+
+    @Test func walkingBetweenSetsIsNotASet() throws {
+        // A swing of the arm a stride, 1.2 s, half a minute of it (the owner's walk to the next machine: the counter
+        // found 27 "reps"). It is a group, but not the set.
+        let walk: [MotionPart] = [.rest(10), .reps(25, period: 1.2, size: 0.5), .rest(10)]
+        let groups = RepCounter.groups(channels: MadeUpMotion.channels(walk), rate: MadeUpMotion.rate)
+        let found = try #require(groups.first)
+        #expect(found.reps >= 20)
+        #expect(found.isWalking())
+        #expect(found.turn > 0.1)
+        #expect(MadeUpMotion.lastSet(walk) == nil)
+    }
+
+    @Test func theSetBeforeAWalkStaysTheSet() throws {
+        // Counted, not yet logged, and the owner walks off: the card keeps the set's reps.
+        let group = try #require(MadeUpMotion.lastSet([.rest(10), .reps(9, period: 2.2), .rest(6),
+                                                       .reps(20, period: 1.15, size: 0.5), .rest(5)]))
+        #expect(group.reps == 9)
+        #expect(!group.isWalking())
+    }
+
+    @Test func theSetAfterAWalkCounts() throws {
+        let group = try #require(MadeUpMotion.lastSet([.rest(5), .reps(22, period: 1.2, size: 0.5), .rest(40),
+                                                       .reps(12, period: 1.9), .rest(8)]))
+        #expect(group.reps == 12)
+    }
+
+    @Test func fastRepsWithAStillWristAreASet() throws {
+        // Calf presses, 1.3 s each: the hands hold the handles, the wrist doesn't turn (gravity moves by 0.02 g).
+        var channels = MadeUpMotion.channels([.rest(15), .reps(18, period: 1.3), .rest(10)])
+        let turning = channels[0]
+        let mean = turning.reduce(0, +) / Double(turning.count)
+        channels[3] = turning.map { 0.2 * ($0 - mean) }       // the push the legs give, along one axis
+        channels[0] = turning.map { mean + 0.02 * ($0 - mean) } // the wrist all but still
+        channels[2] = channels[0].map { -(max(0, 1 - $0 * $0)).squareRoot() }
+        let group = try #require(RepCounter.lastSet(channels: channels, rate: MadeUpMotion.rate))
+        #expect(group.reps == 18)
+        #expect(group.turn < 0.03)
+        #expect(!group.isWalking())
+    }
+
+    @Test func walkingIsAStridesPaceWithTheWristTurning() {
+        let settings = RepCounterSettings()
+        func group(period: Double, turn: Double) -> RepGroup {
+            RepGroup(start: 0, end: 20, reps: 15, period: period, turn: turn)
+        }
+        #expect(group(period: 1.12, turn: 0.14).isWalking(settings)) // the owner's walking: 1.12 to 1.36 s, 0.14 up
+        #expect(group(period: 1.36, turn: 0.45).isWalking(settings))
+        #expect(!group(period: 1.6, turn: 0.38).isWalking(settings)) // his fastest sets (hammer curls)
+        #expect(!group(period: 1.28, turn: 0.02).isWalking(settings)) // calf press
+        #expect(!group(period: 2.0, turn: 0.6).isWalking(settings))
+    }
+
+    @Test func turnIsTheGravitysSpreadOverTheGroupOnly() {
+        // Gravity x swings ±0.3 in samples 10...29 and rests elsewhere.
+        var x = [Double](repeating: 0.5, count: 40)
+        for index in 10..<30 { x[index] = index % 2 == 0 ? 0.8 : 0.2 }
+        let still = [Double](repeating: 0, count: 40)
+        let channels = [x, still, still, still, still, still]
+        #expect(abs(RepCounter.turn(channels, from: 10, through: 29) - 0.3) < 1e-9)
+        #expect(RepCounter.turn(channels, from: 0, through: 9) == 0)
+        #expect(RepCounter.turn(channels, from: 30, through: 45) == 0, "out of range")
+    }
+
     @Test func fewerThanFourRepsAreNotOffered() {
         #expect(MadeUpMotion.lastSet([.rest(20), .reps(3, period: 2), .rest(20)]) == nil)
     }

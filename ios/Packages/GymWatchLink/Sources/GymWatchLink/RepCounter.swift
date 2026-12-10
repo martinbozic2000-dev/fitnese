@@ -13,6 +13,10 @@ import Foundation
 //      the seed's reps (setting up, re-racking, letting go) are dropped.
 // Peaks and valleys are both counted and the larger number wins: which of the two is "the top of a rep" depends on the
 // exercise, and the other side misses one at the set's ends.
+//
+// Walking repeats too: the arm swings once a stride. A group at a stride's pace whose wrist turns with it is walking,
+// not a set (`RepGroup.isWalking`): on the owner's four recordings (2026-12-04 to 12-10, 78 sets) that was every
+// group of 17 to 41 "reps" found between sets, and none of the sets.
 
 /// A run of reps found in a stretch of motion.
 public struct RepGroup: Sendable, Equatable {
@@ -22,12 +26,23 @@ public struct RepGroup: Sendable, Equatable {
     public let reps: Int
     /// Seconds per rep in the seed.
     public let period: Double
+    /// How much the wrist turned over the group, g: the gravity vector's spread around its mean (root mean square).
+    /// A swinging arm or a curl is 0.15 to 0.7; a hand that holds a bar or a handle still, under 0.03.
+    public let turn: Double
 
-    public init(start: Double, end: Double, reps: Int, period: Double) {
+    public init(start: Double, end: Double, reps: Int, period: Double, turn: Double = 0) {
         self.start = start
         self.end = end
         self.reps = reps
         self.period = period
+        self.turn = turn
+    }
+
+    /// Walking, not reps: one swing of the arm a stride (1.0 to 1.4 s), the wrist turning with it. The owner's
+    /// fastest sets are 1.6 s a rep; his one faster exercise (calf press, 1.3 s) keeps the hands still on the
+    /// handles, which is what `walkingMinTurn` lets through.
+    public func isWalking(_ settings: RepCounterSettings = RepCounterSettings()) -> Bool {
+        period <= settings.walkingMaxPeriod && turn >= settings.walkingMinTurn
     }
 }
 
@@ -59,6 +74,10 @@ public struct RepCounterSettings: Sendable, Equatable {
     public var minGain = 0.35
     /// A suggestion needs more than three reps in a row (owner, 2026-12-04).
     public var minReps = 4
+    /// A group this fast (seconds per rep) whose wrist turns this much (g, `RepGroup.turn`) is walking. Between the
+    /// owner's walking (1.12 to 1.36 s, turn 0.14 and up) and his sets (1.6 s and up; calf press 1.28 s at 0.02).
+    public var walkingMaxPeriod = 1.45
+    public var walkingMinTurn = 0.08
 
     public init() {}
 }
@@ -89,15 +108,36 @@ public enum RepCounter {
             let half = Int(seed.period * rate / 2)
             for index in max(0, group.first - half)..<min(count, group.last + half) { covered[index] = true }
             found.append(RepGroup(start: Double(group.first) / rate, end: Double(group.last) / rate,
-                                  reps: group.reps, period: seed.period))
+                                  reps: group.reps, period: seed.period,
+                                  turn: turn(channels, from: group.first, through: group.last)))
         }
         return found.sorted { $0.start < $1.start }
     }
 
-    /// The set just done: the last group with enough reps.
+    /// The set just done: the last group with enough reps that isn't walking (owner, 2026-12-10: no window, and no
+    /// count on the card, for walking about between sets).
     public static func lastSet(channels: [[Double]], rate: Double,
                                settings: RepCounterSettings = RepCounterSettings()) -> RepGroup? {
-        groups(channels: channels, rate: rate, settings: settings).last { $0.reps >= settings.minReps }
+        groups(channels: channels, rate: rate, settings: settings)
+            .last { $0.reps >= settings.minReps && !$0.isWalking(settings) }
+    }
+
+    /// `RepGroup.turn` of the samples `first...last`: the spread of the gravity channels (the first three, as they
+    /// came, unfiltered) around their means.
+    static func turn(_ channels: [[Double]], from first: Int, through last: Int) -> Double {
+        guard first >= 0, last >= first, channels.count >= 3, last < channels[0].count else { return 0 }
+        let count = Double(last - first + 1)
+        var sum = 0.0
+        for channel in 0..<3 {
+            var mean = 0.0
+            for index in first...last { mean += channels[channel][index] }
+            mean /= count
+            for index in first...last {
+                let value = channels[channel][index] - mean
+                sum += value * value
+            }
+        }
+        return (sum / count).squareRoot()
     }
 
     // MARK: Seeds
