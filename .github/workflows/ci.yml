@@ -112,6 +112,7 @@ jobs:
             -only-testing:GymRollinsTests/LogTimelineTests \
             -only-testing:GymRollinsTests/WorkoutTextTests \
             -only-testing:GymRollinsTests/WatchCommandHandlerTests \
+            -only-testing:GymRollinsTests/MotionCountLabelsTests \
             -only-testing:GymRollinsTests/WatchSessionActionTests \
             -only-testing:GymRollinsTests/WatchStateMapperTests \
             -only-testing:GymRollinsTests/WorkoutActivityActionTests \
