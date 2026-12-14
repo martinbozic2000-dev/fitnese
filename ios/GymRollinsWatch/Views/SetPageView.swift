@@ -133,6 +133,10 @@ struct SetRowView: View {
             Text(row.detail)
                 .font(.system(.body, design: .rounded).monospacedDigit())
                 .foregroundStyle(row.done ? .primary : .secondary)
+            if !row.done, let effort = row.effort {
+                Image(systemName: effort.symbol).font(.caption2.weight(.bold))
+                    .foregroundStyle(effort == .failure ? WatchTheme.warmup : .secondary)
+            }
             Spacer(minLength: 0)
             Image(systemName: "checkmark").font(.footnote.weight(.black))
                 .foregroundStyle(row.done ? WatchTheme.success : Color.white.opacity(0.18))
@@ -141,7 +145,24 @@ struct SetRowView: View {
         .padding(.vertical, 5)
         .opacity(row.done ? 1 : 0.75)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Serija \(row.label), \(row.detail)" + (row.done ? ", opravljena" : ""))
+        .accessibilityLabel("Serija \(row.label), \(row.detail)" + (row.done ? ", opravljena" : "")
+                            + (!row.done ? row.effort.map { ", \($0.title)" } ?? "" : ""))
+    }
+}
+
+/// Beside the next set's title: "🔥 DO ODPOVEDI" or "1–2 V REZERVI".
+struct EffortBadge: View {
+    let effort: WatchEffort
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: effort.symbol)
+            Text(effort.title.uppercased())
+        }
+        .foregroundStyle(effort == .failure ? WatchTheme.warmup : Color.white.opacity(0.8))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .accessibilityHidden(true)
     }
 }
 
@@ -164,6 +185,7 @@ struct NextSetCard: View {
                         Text(title)
                         // The reps below are the ones the watch counted, not the planned ones.
                         if isCounted { Image(systemName: "waveform.path").accessibilityLabel("prešteto") }
+                        if let effort = next.effort { EffortBadge(effort: effort) }
                     }
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(WatchTheme.accent)
@@ -180,7 +202,8 @@ struct NextSetCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(title), \(detail)" + (isCounted ? ", ponovitve preštete" : ""))
+            .accessibilityLabel("\(title), \(detail)" + (isCounted ? ", ponovitve preštete" : "")
+                                + (next.effort.map { ", \($0.title)" } ?? ""))
             .accessibilityHint("Odpri za spremembo ponovitev ali teže")
             if next.canLog {
                 DoubleTapArming { armed in

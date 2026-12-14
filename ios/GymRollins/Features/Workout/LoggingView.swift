@@ -385,11 +385,15 @@ struct LoggingView: View {
                               onReopen: reopen, onRemove: remove,
                               onSetKind: { kind in editSets { model.setKind(set, to: kind) } },
                               canSetKind: { model.canSetKind($0, of: set) },
-                              swipeCloser: swipeCloser)
+                              swipeCloser: swipeCloser, effort: EffortTarget.of(set, exercise: exercise, mode: mode))
                     .id(set.id)
                 if set.id == model.effortPromptSetId(mode: mode) { // optional rating of the set just logged; the rest keeps running
                     SetEffortRow(rir: set.rir) { model.rateSet(set, tapping: $0) }
                 }
+            }
+            let marks = Set(sets.filter { !$0.done }.compactMap { EffortTarget.of($0, exercise: exercise, mode: mode) })
+            if !marks.isEmpty {
+                EffortLegend(targets: [EffortTarget.failure, .reserve].filter(marks.contains))
             }
         }
         .confirmationDialog("Serija ni bila opravljena?", isPresented: reopeningShown, titleVisibility: .visible,

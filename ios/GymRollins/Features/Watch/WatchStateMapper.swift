@@ -49,7 +49,8 @@ enum WatchStateMapper {
         let mode = SetFieldFormat.mode(exercise: exercise, sets: entry.sets)
         return entry.sets.enumerated().map { index, set in
             WatchSetRow(id: set.id, label: ordinals[index].badge,
-                        detail: detail(set, mode: mode, unit: unit), done: set.done)
+                        detail: detail(set, mode: mode, unit: unit), done: set.done,
+                        effort: watchEffort(EffortTarget.of(set, exercise: exercise, mode: mode)))
         }
     }
 
@@ -100,9 +101,20 @@ enum WatchStateMapper {
         guard let entryId = content.entryId, let setId = content.setId,
               let entry = workout.entries.first(where: { $0.id == entryId }),
               let set = entry.sets.first(where: { $0.id == setId }) else { return nil }
+        let shown = exercise(entry.exerciseId)
+        let mode = SetFieldFormat.mode(exercise: shown, sets: entry.sets)
         return WatchNextSet(entryId: entryId, setId: setId, exerciseName: content.exerciseName,
                             setLabel: content.setLabel, setDetail: content.setDetail, canLog: content.canLogSet,
                             weight: set.weight.value(in: profile.unit), reps: set.reps,
-                            grid: grid(for: exercise(entry.exerciseId), profile: profile))
+                            grid: grid(for: shown, profile: profile),
+                            effort: watchEffort(EffortTarget.of(set, exercise: shown, mode: mode)))
+    }
+
+    static func watchEffort(_ target: EffortTarget?) -> WatchEffort? {
+        switch target {
+        case .failure: .failure
+        case .reserve: .reserve
+        case nil: nil
+        }
     }
 }

@@ -42,13 +42,27 @@ public struct WatchSetRow: Codable, Sendable, Equatable, Identifiable {
     /// "10 × 35 kg", "45 s".
     public let detail: String
     public let done: Bool
+    /// Where the set ends: `WatchEffort.failure` / `.reserve`; nil for warm-ups, cool-downs (and older phones).
+    public let effort: WatchEffort?
 
-    public init(id: UUID, label: String, detail: String, done: Bool) {
+    public init(id: UUID, label: String, detail: String, done: Bool, effort: WatchEffort? = nil) {
         self.id = id
         self.label = label
         self.detail = detail
         self.done = done
+        self.effort = effort
     }
+}
+
+/// How hard a set is meant to be (the phone's `EffortTarget`), marked beside its planned reps (owner, 2026-12-14).
+public enum WatchEffort: String, Codable, Sendable {
+    /// To failure: a flame.
+    case failure
+    /// Stop with 1–2 reps left.
+    case reserve
+
+    public var symbol: String { self == .failure ? "flame.fill" : "shield.lefthalf.filled" }
+    public var title: String { self == .failure ? "do odpovedi" : "1–2 v rezervi" }
 }
 
 /// One exercise of the running workout, for the watch's list of them (owner, 2026-12-03: one clean list like
@@ -108,9 +122,12 @@ public struct WatchNextSet: Codable, Sendable, Equatable {
     public let weight: Double
     public let reps: Int
     public let grid: WatchLoadGrid
+    /// Where the set ends (to failure / 1–2 in reserve); nil for warm-ups, cool-downs (and older phones).
+    public let effort: WatchEffort?
 
     public init(entryId: UUID, setId: UUID, exerciseName: String, setLabel: String, setDetail: String, canLog: Bool,
-                weight: Double, reps: Int, grid: WatchLoadGrid) {
+                weight: Double, reps: Int, grid: WatchLoadGrid, effort: WatchEffort? = nil) {
+        self.effort = effort
         self.entryId = entryId
         self.setId = setId
         self.exerciseName = exerciseName

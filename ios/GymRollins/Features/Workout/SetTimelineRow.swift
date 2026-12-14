@@ -78,6 +78,9 @@ struct SetTimelineRow: View {
     var canSetKind: (SetKind) -> Bool = { _ in true }
     /// Any change closes the row's open Delete button (the screen scrolled, or a box took focus).
     var swipeCloser = 0
+    /// Where the set ends (to failure / 1–2 in reserve), marked in the corner of its reps box while it is still to do;
+    /// nil for warm-ups and cool-downs.
+    var effort: EffortTarget?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -262,10 +265,55 @@ struct SetTimelineRow: View {
                 RoundedRectangle(cornerRadius: 12)
                     .strokeBorder(isActive ? Theme.accent : Color.clear, lineWidth: isActive ? 1.5 : 0)
             }
+            .overlay(alignment: .topTrailing) {
+                if let mark = effortMark(field) { EffortMark(target: mark).padding(4) }
+            }
             .swipeToDeleteTarget() // the Delete button is one box tall, level with the boxes
             .focused(focus, equals: field)
-            .accessibilityLabel("\(label), \(ordinalName)")
+            .accessibilityLabel("\(label), \(ordinalName)" + (effortMark(field).map { ", \($0.title)" } ?? ""))
             .accessibilityIdentifier("logging.set.\(index).\(field.identifierSuffix)")
+    }
+}
+
+extension SetTimelineRow {
+    /// The effort mark goes on the reps box of a set still to do.
+    fileprivate func effortMark(_ field: SetField) -> EffortTarget? {
+        guard case .reps = field, !set.done else { return nil }
+        return effort
+    }
+}
+
+/// The small mark in a reps box: a flame for "to failure", a half shield for "1–2 in reserve".
+struct EffortMark: View {
+    let target: EffortTarget
+
+    var body: some View {
+        Image(systemName: target.symbol)
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(target == .failure ? Theme.record : Theme.textSecondary)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Under the set table: what the marks in the reps boxes mean ("🔥 do odpovedi · 1–2 v rezervi").
+struct EffortLegend: View {
+    let targets: [EffortTarget]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(targets, id: \.self) { target in
+                HStack(spacing: 4) {
+                    EffortMark(target: target)
+                    Text(target.title)
+                }
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(Theme.textSecondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("logging.effortLegend")
     }
 }
 
