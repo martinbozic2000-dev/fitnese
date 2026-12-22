@@ -31,17 +31,25 @@ public struct MotionSignature: Codable, Sendable, Equatable {
               channels.allSatisfy({ $0.count == count }), first >= 0, last > first, last < count,
               group.period > 0 else { return nil }
         let size = Double(last - first + 1)
-        let means = channels.map { $0[first...last].reduce(0, +) / size }
+        let means: [Double] = channels.map { $0[first...last].reduce(0, +) / size }
         func covariance(_ a: Int, _ b: Int) -> Double {
-            (first...last).reduce(0) { $0 + (channels[a][$1] - means[a]) * (channels[b][$1] - means[b]) } / size
+            var sum = 0.0
+            for index in first...last {
+                let one: Double = channels[a][index] - means[a]
+                let other: Double = channels[b][index] - means[b]
+                sum += one * other
+            }
+            return sum / size
         }
-        let spread = channels.indices.map { covariance($0, $0).squareRoot() }
-        var numbers = means[0..<3].map { $0 * 3 }
-        numbers += spread[0..<3].map { $0 * 4 }
-        numbers += spread[3..<6].map { log($0 + 0.01) * 0.7 }
+        let spread: [Double] = channels.indices.map { covariance($0, $0).squareRoot() }
+        var numbers: [Double] = []
+        for axis in 0..<3 { numbers.append(means[axis] * 3) }
+        for axis in 0..<3 { numbers.append(spread[axis] * 4) }
+        for axis in 3..<6 { numbers.append(log(spread[axis] + 0.01) * 0.7) }
         for a in 0..<3 {
             for b in (a + 1)..<channels.count {
-                numbers.append(covariance(a, b) / (spread[a] * spread[b] + 1e-3) * 0.5)
+                let scale: Double = spread[a] * spread[b] + 1e-3
+                numbers.append(covariance(a, b) / scale * 0.5)
             }
         }
         numbers.append(log(group.period))
@@ -52,7 +60,11 @@ public struct MotionSignature: Codable, Sendable, Equatable {
     /// 0 for the same motion; the owner's sets of one exercise are mostly within 1 of each other.
     public func distance(to other: MotionSignature) -> Double {
         guard values.count == other.values.count else { return .infinity }
-        let sum = zip(values, other.values).reduce(0.0) { $0 + Double(($1.0 - $1.1) * ($1.0 - $1.1)) }
+        var sum = 0.0
+        for (one, another) in zip(values, other.values) {
+            let difference = Double(one) - Double(another)
+            sum += difference * difference
+        }
         return sum.squareRoot() / 100
     }
 

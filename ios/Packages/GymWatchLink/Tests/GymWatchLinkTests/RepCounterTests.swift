@@ -62,8 +62,12 @@ enum MadeUpMotion {
         let z = x.map { -(max(0, 1 - $0 * $0)).squareRoot() }
         let y = wobble.map { $0 * 0.5 }
         while bounce.count < turn.count { bounce.append(0) }
-        return [x, y, z, zip(push, zip(x, bounce)).map { $0 + $1.0 * $1.1 }, zip(wobble, zip(y, bounce)).map { $0 + $1.0 * $1.1 },
-                zip(push, zip(z, bounce)).map { $0 * 0.5 + $1.0 * $1.1 }]
+        /// `own` with the bounce, which goes along gravity (`axis`).
+        func bounced(_ own: [Double], _ axis: [Double]) -> [Double] {
+            own.indices.map { index in own[index] + axis[index] * bounce[index] }
+        }
+        let half: [Double] = push.map { $0 * 0.5 }
+        return [x, y, z, bounced(push, x), bounced(wobble, y), bounced(half, z)]
     }
 
     static func lastSet(_ parts: [MotionPart]) -> RepGroup? {

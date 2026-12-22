@@ -160,23 +160,29 @@ public enum RepCounter {
         guard first >= 0, last > first, channels.count == channelCount, last < channels[0].count, period > 0 else {
             return .infinity
         }
-        var vertical = (first...last).map { index in
-            channels[0][index] * channels[3][index] + channels[1][index] * channels[4][index]
-                + channels[2][index] * channels[5][index]
+        var vertical = [Double](repeating: 0, count: last - first + 1)
+        for axis in 0..<3 {
+            for index in vertical.indices {
+                vertical[index] += channels[axis][first + index] * channels[axis + 3][first + index]
+            }
         }
         let mean = vertical.reduce(0, +) / Double(vertical.count)
         for index in vertical.indices { vertical[index] -= mean }
         func power(around frequency: Double) -> Double {
-            [0.9, 0.95, 1, 1.05, 1.1].reduce(0) { total, factor in
-                let omega = 2 * Double.pi * frequency * factor / rate
+            let factors: [Double] = [0.9, 0.95, 1, 1.05, 1.1]
+            var total = 0.0
+            for factor in factors {
+                let omega: Double = 2 * Double.pi * frequency * factor / rate
                 var real = 0.0
                 var imaginary = 0.0
                 for index in vertical.indices {
-                    real += vertical[index] * cos(omega * Double(index))
-                    imaginary += vertical[index] * sin(omega * Double(index))
+                    let angle: Double = omega * Double(index)
+                    real += vertical[index] * cos(angle)
+                    imaginary += vertical[index] * sin(angle)
                 }
-                return total + real * real + imaginary * imaginary
+                total += real * real + imaginary * imaginary
             }
+            return total
         }
         return power(around: 2 / period) / (power(around: 1 / period) + 1e-12)
     }
