@@ -43,6 +43,16 @@ public final class WatchWorkoutModel {
     /// The set this watch last told the phone its count of (`reportCount`), so each set is reported once.
     private var countReportedFor: UUID?
     private var pending: (setId: UUID, since: Date)?
+    /// What the watch made of the motion since the last logged set (`considerMotion`), nil when it has nothing to say.
+    public private(set) var recognition: Recognition?
+    /// The stretch (`countingSince`) whose exercise is settled: opened by the watch, or picked by the owner. The
+    /// watch opens and asks nothing more in it.
+    private var settledSince: Date?
+    /// The exercise this watch asked the phone to show together with the set just done, until the phone shows it.
+    private var move: Move?
+    /// The set an exercise change brought up: the open window stays open for it.
+    public private(set) var movedToSetId: UUID?
+    @ObservationIgnored private var moveExpiry: Task<Void, Never>?
     /// Clears `pending` once `pendingTimeout` passes without an answer, so the screen stops showing "Logging…" by
     /// itself (`isLogging` alone depends on the time, which nothing observes).
     @ObservationIgnored private(set) var pendingExpiry: Task<Void, Never>?
@@ -78,19 +88,33 @@ public final class WatchWorkoutModel {
             lastLogSentAt = nil
             doneSetsGrewAt = nil
             countReportedFor = nil
+            settledSince = nil
+            recognition = nil
+            endMove()
         } else if let before = state?.workout?.doneSetCount, let after = newState.workout?.doneSetCount,
                   state?.workout?.id == newState.workout?.id, after > before {
             doneSetsGrewAt = now()
+            recognition = nil
             // The shown set got done without this watch's Log set (logged on the phone): what the watch had
             // counted for it by then still goes to the phone.
             if let workout, let shown = workout.next, shown.canLog, shown.setId != newState.workout?.next?.setId {
                 reportCount(workoutId: workout.id, set: shown, onWatch: false)
             }
         }
+        let shownBefore = shownEntryId
+        let sameSets = state?.workout?.id == newState.workout?.id
+            && state?.workout?.doneSetCount == newState.workout?.doneSetCount
         state = newState
+        if sameSets, move == nil, let shownBefore, let shown = shownEntryId, shown != shownBefore {
+            pickedOnPhone()
+        }
+        let arrived = finishMove()
         if let edit, edit.setId != newState.workout?.next?.setId { self.edit = nil }
         if let counted, counted.setId != newState.workout?.next?.setId { self.counted = nil }
         if let confirmingSetId, confirmingSetId != newState.workout?.next?.setId { self.confirmingSetId = nil }
+        if !arrived, move == nil, let movedToSetId, movedToSetId != newState.workout?.next?.setId {
+            self.movedToSetId = nil
+        }
         if let closed = closedConfirmation, closed.setId != newState.workout?.next?.setId { closedConfirmation = nil }
         // Any answer from the phone ends the wait: the set was logged (another set is shown) or the tap didn't apply
         // (the phone sends its state back). A repeated tap is harmless — the phone ignores a set that isn't next.
@@ -176,6 +200,159 @@ public final class WatchWorkoutModel {
         closedConfirmation = (setId, now())
     }
 
+    // MARK: Which exercise
+
+    public enum Recognition: Sendable, Equatable {
+        /// Probably this one, not the one shown: the owner is asked.
+        case suggested(entryId: UUID)
+        /// Surely this one: opened by itself; `from` was shown before.
+        case opened(entryId: UUID, from: UUID)
+    }
+
+    private struct Move {
+        let entryId: UUID
+        /// The reps the owner had set, and those the watch had counted, for the set just done: they go along.
+        let editedReps: Int?
+        let countedReps: Int?
+        let confirming: Bool
+        let since: Date
+    }
+
+    /// An exercise picked on the phone this soon after the last set may be the phone moving on by itself.
+    static let phoneMovesOnWithin: TimeInterval = 10
+
+    /// The motion of the set being done, for `setId` (ignored unless that is still the shown set). Opens the exercise
+    /// it surely is, or suggests the one it probably is; never one with all its sets done, never again once the
+    /// stretch is settled. Returns whether it opened one.
+    @discardableResult
+    public func considerMotion(_ signature: MotionSignature, for setId: UUID) -> Bool {
+        guard let workout, let next, next.setId == setId, next.canLog, move == nil, !isLogging,
+              let motions = workout.motions, let shown = shownEntryId, let since = countingSince,
+              settledSince != since else { return false }
+        func canOpen(_ id: UUID) -> Bool { workout.exercises?.contains { $0.id == id && !$0.isDone } ?? false }
+        switch ExerciseRecognizer.decide(signature, among: motions, shown: shown) {
+        case .open(let id) where canOpen(id):
+            guard startMove(to: id) else { return false }
+            settledSince = since
+            recognition = .opened(entryId: id, from: shown)
+            return true
+        case .ask(let id) where canOpen(id):
+            if recognition != .suggested(entryId: id) { recognition = .suggested(entryId: id) }
+        case .shown:
+            if case .suggested = recognition { recognition = nil }
+        default:
+            break
+        }
+        return false
+    }
+
+    /// The exercise asked about or opened, for the row that says so.
+    public var recognizedName: String? {
+        let id: UUID? = switch recognition {
+        case .suggested(let id): id
+        case .opened(let id, _): id
+        case nil: nil
+        }
+        return id.flatMap(exerciseName(of:))
+    }
+
+    /// "Da": shows the suggested exercise, with the set just done.
+    public func acceptSuggestion() {
+        guard case .suggested(let id) = recognition else { return }
+        pick(id)
+    }
+
+    /// "Ne": the exercise shown is the right one.
+    public func declineSuggestion() { settle() }
+
+    /// "Ni ta vaja": back to the exercise shown before the watch opened another one.
+    public func undoOpened() {
+        guard case .opened(_, let from) = recognition else { return }
+        pick(from)
+    }
+
+    /// The exercises the window's arrows go through: the workout's order, only those with a set left.
+    private var openExercises: [WatchExerciseRow] {
+        let shown = move?.entryId ?? shownEntryId
+        return (workout?.exercises ?? []).filter { !$0.isDone || $0.id == shown }
+    }
+
+    /// Whether the window offers its arrows.
+    public var canChangeExercise: Bool { openExercises.count > 1 }
+
+    /// ‹ / › beside the exercise in the set's window (owner, 2026-12-22): the set just done was another exercise's.
+    /// Goes round at the ends; the reps go along, the weight is the other exercise's own.
+    public func changeExercise(_ direction: WatchDirection) {
+        let rows = openExercises
+        guard rows.count > 1, let shown = move?.entryId ?? shownEntryId,
+              let index = rows.firstIndex(where: { $0.id == shown }) else { return }
+        pick(rows[(index + (direction == .next ? 1 : rows.count - 1)) % rows.count].id)
+    }
+
+    /// Waiting for the phone to show the picked exercise.
+    public var isChangingExercise: Bool { move != nil }
+
+    /// The exercise the window names: the picked one right away, before the phone has answered.
+    public var windowExerciseName: String? {
+        move.flatMap { exerciseName(of: $0.entryId) } ?? next?.exerciseName
+    }
+
+    private func exerciseName(of id: UUID) -> String? { workout?.exercises?.first { $0.id == id }?.name }
+
+    private func pick(_ id: UUID) {
+        guard startMove(to: id) else {
+            notice = Self.openPhoneNotice
+            return
+        }
+        notice = nil
+        settle()
+    }
+
+    private func settle() {
+        settledSince = countingSince
+        recognition = nil
+    }
+
+    private func pickedOnPhone() {
+        guard let since = countingSince, now().timeIntervalSince(since) > Self.phoneMovesOnWithin else { return }
+        settle()
+    }
+
+    /// Asks the phone, only if it is in reach, to show `id`; the set just done goes along when it does.
+    private func startMove(to id: UUID) -> Bool {
+        guard let workout, id != move?.entryId ?? shownEntryId, !isLogging,
+              send(.showEntry(workoutId: workout.id, entryId: id), reachableOnly: true) else { return false }
+        let edited = edit?.setId == next?.setId ? edit?.reps : nil
+        let since = now()
+        move = Move(entryId: id, editedReps: move?.editedReps ?? edited, countedReps: move?.countedReps ?? countedReps,
+                    confirming: move?.confirming ?? (confirmingSetId != nil), since: since)
+        moveExpiry?.cancel()
+        moveExpiry = Task { [weak self, sleep] in
+            do { try await sleep(Self.pendingTimeout) } catch { return }
+            guard let self, !Task.isCancelled, self.move?.since == since else { return }
+            self.endMove()
+        }
+        return true
+    }
+
+    /// The phone shows the picked exercise: its next set takes the reps over. Returns whether it did.
+    private func finishMove() -> Bool {
+        guard let move, let next, next.entryId == move.entryId else { return false }
+        endMove()
+        guard next.canLog else { return false }
+        movedToSetId = next.setId
+        counted = move.countedReps.map { (next.setId, $0) }
+        edit = move.editedReps.map { (next.setId, nil, $0) }
+        confirmingSetId = move.confirming ? next.setId : nil
+        return true
+    }
+
+    private func endMove() {
+        move = nil
+        moveExpiry?.cancel()
+        moveExpiry = nil
+    }
+
     /// When the set before the shown one was logged: the motion since then is the shown set's. The rest starts with
     /// a logged set; without one (skipped, or none yet) it is this watch's own last log, the last time the done sets
     /// grew, or the workout's start.
@@ -212,7 +389,8 @@ public final class WatchWorkoutModel {
     // MARK: Actions
 
     public func logSet() {
-        guard let workout, let next, next.canLog, let weight, let reps, !isLogging else { return }
+        // Not while another exercise is on its way: the set would go to the one still shown.
+        guard let workout, let next, next.canLog, let weight, let reps, !isLogging, !isChangingExercise else { return }
         let sent = send(.logSet(workoutId: workout.id, entryId: next.entryId, setId: next.setId, weight: weight,
                                 unit: next.grid.unit, reps: reps))
         if sent {
@@ -252,7 +430,7 @@ public final class WatchWorkoutModel {
 
     /// Whether a double tap would log the next set now.
     public func isDoubleTapArmed(at date: Date) -> Bool {
-        guard let next, next.canLog, !isLogging else { return false }
+        guard let next, next.canLog, !isLogging, !isChangingExercise else { return false }
         guard let armsAt = doubleTapArmsAt else { return true }
         return date >= armsAt
     }
@@ -291,6 +469,7 @@ public final class WatchWorkoutModel {
     /// Shows another exercise of the workout (a tap in the list).
     public func show(entryId: UUID) {
         guard let workout, entryId != shownEntryId else { return }
+        settle() // the owner's own choice stands
         send(.showEntry(workoutId: workout.id, entryId: entryId))
     }
 

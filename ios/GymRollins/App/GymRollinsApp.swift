@@ -70,7 +70,7 @@ final class Boot {
     /// same session operations as the Live Activity's buttons.
     private static func startWatch(env: AppEnvironment) -> WatchSyncController {
         let handler = WatchCommandHandler(defaults: env.defaults, hooks: env.watchCommandHooks)
-        let controller = WatchSyncController(transport: watchTransport(), defaults: env.defaults, now: env.now,
+        let controller = WatchSyncController(transport: watchTransport(env: env), defaults: env.defaults, now: env.now,
                                              handler: handler,
                                              resolveEnded: { [weak env] id in
                                                  env?.endedWatchWorkout(id)
@@ -80,14 +80,15 @@ final class Boot {
         controller.observe { [weak env] in
             env?.watchSnapshot ?? WatchSyncController.Snapshot(workout: nil, today: nil, healthEnabled: false)
         }
+        env.learnNewMotions()
         return controller
     }
 
-    private static func watchTransport() -> PhoneWatchTransport {
+    private static func watchTransport(env: AppEnvironment) -> PhoneWatchTransport {
         #if DEBUG
         if FakeWatchTransport.isEnabled { return FakeWatchTransport.shared }
         #endif
-        return WatchConnectivityTransport()
+        return WatchConnectivityTransport { [weak env] in env?.learnNewMotions() }
     }
 
     private static func activityClient() -> WorkoutActivityClient {

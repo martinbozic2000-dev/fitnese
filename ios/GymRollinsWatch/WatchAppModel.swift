@@ -124,6 +124,12 @@ final class WatchAppModel {
         guard motion.isRecording, let setId = workout.next?.setId,
               let seconds = workout.countingSeconds(at: Date()) else { return }
         let counted = await Self.lastSet(in: motion.repSamples, seconds: seconds)
+        // Another exercise than the shown one, for sure: it opens, and the next count (its set's) goes on from there.
+        if let counted, counted.quiet <= ExerciseRecognizer.freshness, let signature = counted.signature,
+           workout.considerMotion(signature, for: setId) {
+            WKInterfaceDevice.current().play(.start)
+            return
+        }
         let wasAsking = workout.confirmingSetId
         var lastRepAt: Date?
         if let counted, WatchWorkoutModel.repsHaveStopped(quiet: counted.quiet, period: counted.group.period) {
@@ -135,16 +141,24 @@ final class WatchAppModel {
         }
     }
 
-    /// The last set in the newest `seconds` of motion, and how long ago its last rep was. Off the main actor: a few
+    private struct CountedSet: Sendable {
+        let group: RepGroup
+        /// Seconds since its last rep.
+        let quiet: TimeInterval
+        let signature: MotionSignature?
+    }
+
+    /// The last set in the newest `seconds` of motion, how long ago its last rep was and how it moved. Off the main actor: a few
     /// milliseconds of arithmetic over three minutes of motion.
     private nonisolated static func lastSet(in samples: RepSampleBuffer,
-                                            seconds: TimeInterval) async -> (group: RepGroup, quiet: TimeInterval)? {
-        await Task.detached(priority: .utility) { () -> (group: RepGroup, quiet: TimeInterval)? in
+                                            seconds: TimeInterval) async -> CountedSet? {
+        await Task.detached(priority: .utility) { () -> CountedSet? in
             let channels = samples.latest(seconds: seconds)
             guard let group = RepCounter.lastSet(channels: channels, rate: samples.rate) else { return nil }
             // The stretch ends now; it may be shorter than asked for (recording started later).
             let length = Double(channels.first?.count ?? 0) / samples.rate
-            return (group, max(0, length - group.end))
+            return CountedSet(group: group, quiet: max(0, length - group.end),
+                              signature: MotionSignature(channels: channels, rate: samples.rate, group: group))
         }.value
     }
 

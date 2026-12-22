@@ -9,7 +9,8 @@ enum WatchStateMapper {
     /// Nil when no workout is in progress (none, finished, or abandoned).
     @MainActor
     static func workout(session: WorkoutSession?, now: Date, profile: Profile, exercise: (String) -> Exercise?,
-                        watchRecordsHealth: (UUID) -> Bool) -> WatchWorkout? {
+                        watchRecordsHealth: (UUID) -> Bool,
+                        motions: (String) -> [MotionSignature] = { _ in [] }) -> WatchWorkout? {
         guard let session, !session.isAbandoned else { return nil }
         let workout = session.workout
         guard let content = WorkoutActivityContent.state(workout: workout, currentEntryId: session.currentEntryId,
@@ -40,7 +41,17 @@ enum WatchStateMapper {
                                  name: DisplayName.of(exercise(entry.exerciseId)?.name ?? entry.exerciseId),
                                  doneSets: entry.sets.filter(\.done).count, totalSets: entry.sets.count)
             },
-            shownEntryId: shown)
+            shownEntryId: shown, motions: exerciseMotions(workout, motions: motions))
+    }
+
+    /// The workout's exercises the watch can tell by their motion; nil when none are known.
+    private static func exerciseMotions(_ workout: Workout,
+                                        motions: (String) -> [MotionSignature]) -> [WatchExerciseMotion]? {
+        let known = workout.entries.compactMap { entry -> WatchExerciseMotion? in
+            let signatures = motions(entry.exerciseId)
+            return signatures.isEmpty ? nil : WatchExerciseMotion(id: entry.id, signatures: signatures)
+        }
+        return known.isEmpty ? nil : known
     }
 
     /// The shown exercise's sets for the watch's list: "WU" / "1" / "D" / "CD", "8 × 100 kg", done.

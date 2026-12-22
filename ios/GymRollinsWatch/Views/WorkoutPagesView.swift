@@ -29,6 +29,8 @@ struct WorkoutPagesView: View {
         }
         // The watch counted a set's reps and they have stopped: its window opens to be confirmed.
         .onChange(of: app.workout.confirmingSetId, initial: true) { _, setId in
+            // An exercise changed in the open window: it stays open and follows by itself (`SetEditorSheet`).
+            if let setId, editing != nil, setId == app.workout.movedToSetId { return }
             if let setId, editing?.id != setId { editing = SetPageView.EditedSet(id: setId) }
         }
     }

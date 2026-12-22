@@ -20,6 +20,7 @@ struct SetPageView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     RestBanner(rest: app.workout.runningRest)
                     if !app.recorder.status.isRunning && !app.recorder.isBusy { NotRecordingBanner() }
+                    RecognitionRow()
                     if let exercises = workout.exercises, !exercises.isEmpty {
                         ForEach(exercises.doneLast(shown: app.workout.shownEntryId)) { exercise in
                             if exercise.id == app.workout.shownEntryId {
@@ -286,29 +287,41 @@ enum SetTitle {
 /// a number to pick which one it turns), and a green Potrdi. Closes when the set is logged or another becomes next.
 /// Opened with a tap on the set's card — or by itself once the watch has counted a set's reps and they have stopped
 /// (owner, 2026-12-10): then the reps are the counted ones ("PREŠTETO" under them) and wait to be confirmed.
+/// ‹ and › beside the exercise's name change the exercise, for a set done out of order (owner, 2026-12-22): the window
+/// stays open on that exercise's next set, with the same reps and its own weight.
 struct SetEditorSheet: View {
     enum Field: Hashable { case reps, weight }
 
     @Environment(WatchAppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    /// The set it was opened for.
-    let setId: UUID
+    /// The set it shows: the one it was opened for, then those of the exercises picked in it.
+    @State private var setId: UUID
     /// Which value the crown changes.
     @State private var field = Field.reps
     @FocusState private var crownFocused: Bool
     @State private var crown = 0.0
     @State private var lastDetent = 0
 
+    init(setId: UUID) { _setId = State(initialValue: setId) }
+
     var body: some View {
         Group {
-            if let next = app.workout.next, next.setId == setId {
+            if let next = app.workout.next, next.setId == setId || app.workout.isChangingExercise {
                 editor(next)
             } else {
                 Color.clear
             }
         }
         .onChange(of: app.workout.next?.setId) { _, shown in
-            if shown != setId { dismiss() }
+            guard let shown, shown != setId else {
+                if shown == nil { dismiss() }
+                return
+            }
+            if app.workout.isChangingExercise || shown == app.workout.movedToSetId {
+                setId = shown
+            } else {
+                dismiss()
+            }
         }
         .onAppear {
             if app.workout.next?.setId != setId { dismiss() }
@@ -318,11 +331,11 @@ struct SetEditorSheet: View {
     private func editor(_ next: WatchNextSet) -> some View {
         ScrollView {
             VStack(spacing: 6) {
-                Text(next.exerciseName)
-                    .font(.headline)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                exerciseRow(app.workout.windowExerciseName ?? next.exerciseName)
+                if let notice = app.workout.notice { // the arrows need the phone in reach
+                    Text(notice).font(.caption2).foregroundStyle(.orange)
+                }
+                RecognitionRow()
                 stepperRow(.reps, text: "\(app.workout.reps ?? next.reps)",
                            unit: app.workout.showsCountedReps ? "PREŠTETO" : "PON.")
                 stepperRow(.weight, text: WatchFormat.weight(app.workout.weight ?? next.weight),
@@ -339,7 +352,7 @@ struct SetEditorSheet: View {
                             .background(Capsule().fill(WatchTheme.confirm))
                     }
                     .buttonStyle(.plain)
-                    .disabled(app.workout.isLogging)
+                    .disabled(app.workout.isLogging || app.workout.isChangingExercise)
                     .doubleTapAction(isEnabled: armed)
                 }
                 .padding(.top, 2)
@@ -351,6 +364,33 @@ struct SetEditorSheet: View {
             .onChange(of: crown) { _, value in turn(to: value) }
             .onAppear { crownFocused = true }
         }
+    }
+
+    /// ‹ name ›; just the name when the workout has no other exercise with a set left.
+    private func exerciseRow(_ name: String) -> some View {
+        HStack(spacing: 4) {
+            if app.workout.canChangeExercise { exerciseButton(.previous) }
+            Text(name)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+                .opacity(app.workout.isChangingExercise ? 0.6 : 1)
+            if app.workout.canChangeExercise { exerciseButton(.next) }
+        }
+    }
+
+    private func exerciseButton(_ direction: WatchDirection) -> some View {
+        Button { app.workout.changeExercise(direction) } label: {
+            Image(systemName: direction == .next ? "chevron.right" : "chevron.left")
+                .font(.body.weight(.bold))
+                .foregroundStyle(WatchTheme.accent)
+                .frame(width: 34, height: 38)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(direction == .next ? "Naslednja vaja" : "Prejšnja vaja")
     }
 
     private func stepperRow(_ field: Field, text: String, unit: String) -> some View {
@@ -420,6 +460,44 @@ struct SetEditorSheet: View {
         case .weight: app.workout.stepWeight(by: steps)
         case .reps: app.workout.stepReps(by: steps)
         }
+    }
+}
+
+/// What the watch made of the motion (`WatchWorkoutModel.recognition`): "Delaš Cable Low Fly?" with Da and Ne when it
+/// isn't sure, or "Zaznano: Cable Low Fly" with "Ni ta vaja" once it opened that exercise by itself. Nothing otherwise.
+struct RecognitionRow: View {
+    @Environment(WatchAppModel.self) private var app
+
+    var body: some View {
+        if let recognition = app.workout.recognition, let name = app.workout.recognizedName {
+            VStack(alignment: .leading, spacing: 4) {
+                switch recognition {
+                case .suggested:
+                    Text("Delaš \(name)?").font(.footnote.weight(.semibold)).lineLimit(2)
+                    HStack(spacing: 6) {
+                        button("Da", tint: WatchTheme.success) { app.workout.acceptSuggestion() }
+                        button("Ne", tint: .white) { app.workout.declineSuggestion() }
+                    }
+                case .opened:
+                    Label("Zaznano: \(name)", systemImage: "waveform.path")
+                        .font(.footnote.weight(.semibold)).lineLimit(2)
+                    button("Ni ta vaja", tint: .white) { app.workout.undoOpened() }
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(WatchTheme.accent.opacity(0.18)))
+        }
+    }
+
+    private func button(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.footnote.weight(.bold)).foregroundStyle(tint)
+                .frame(maxWidth: .infinity, minHeight: 32)
+                .background(Capsule().fill(tint.opacity(0.2)))
+        }
+        .buttonStyle(.plain)
+        .disabled(app.workout.isChangingExercise)
     }
 }
 

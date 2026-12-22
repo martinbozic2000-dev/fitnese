@@ -16,7 +16,9 @@ import Foundation
 //
 // Walking repeats too: the arm swings once a stride. A group at a stride's pace whose wrist turns with it is walking,
 // not a set (`RepGroup.isWalking`): on the owner's four recordings (2026-12-04 to 12-10, 78 sets) that was every
-// group of 17 to 41 "reps" found between sets, and none of the sets.
+// group of 17 to 41 "reps" found between sets, and none of the sets. Two fast sets of his (hammer curls and lateral
+// raises, 1.44 s a rep) did look like it; what tells them apart is the step: walking bounces up and down twice a
+// stride, a rep once (`RepGroup.stepRatio`, ten recordings, 2026-12-22).
 
 /// A run of reps found in a stretch of motion.
 public struct RepGroup: Sendable, Equatable {
@@ -29,8 +31,13 @@ public struct RepGroup: Sendable, Equatable {
     /// How much the wrist turned over the group, g: the gravity vector's spread around its mean (root mean square).
     /// A swinging arm or a curl is 0.15 to 0.7; a hand that holds a bar or a handle still, under 0.03.
     public let turn: Double
+    /// The up-and-down motion at two beats a period over that at one. Walking has a step per foot, two a stride:
+    /// 0.48 and up on the owner's recordings. A rep goes up and down once: his fast sets were 0.28 at most.
+    public let stepRatio: Double
 
-    public init(start: Double, end: Double, reps: Int, period: Double, turn: Double = 0) {
+    public init(start: Double, end: Double, reps: Int, period: Double, turn: Double = 0,
+                stepRatio: Double = .infinity) {
+        self.stepRatio = stepRatio
         self.start = start
         self.end = end
         self.reps = reps
@@ -38,11 +45,13 @@ public struct RepGroup: Sendable, Equatable {
         self.turn = turn
     }
 
-    /// Walking, not reps: one swing of the arm a stride (1.0 to 1.4 s), the wrist turning with it. The owner's
-    /// fastest sets are 1.6 s a rep; his one faster exercise (calf press, 1.3 s) keeps the hands still on the
-    /// handles, which is what `walkingMinTurn` lets through.
+    /// Walking, not reps: one swing of the arm a stride (1.0 to 1.4 s), the wrist turning with it, and two steps in
+    /// it. The owner's sets are nearly all 1.6 s a rep and slower. The faster ones: calf press (1.3 s) keeps the
+    /// hands still on the handles, which is what `walkingMinTurn` lets through, and light curls and raises (1.44 s)
+    /// have no second beat, which is what `walkingMinStepRatio` does.
     public func isWalking(_ settings: RepCounterSettings = RepCounterSettings()) -> Bool {
         period <= settings.walkingMaxPeriod && turn >= settings.walkingMinTurn
+            && stepRatio >= settings.walkingMinStepRatio
     }
 }
 
@@ -78,6 +87,8 @@ public struct RepCounterSettings: Sendable, Equatable {
     /// owner's walking (1.12 to 1.36 s, turn 0.14 and up) and his sets (1.6 s and up; calf press 1.28 s at 0.02).
     public var walkingMaxPeriod = 1.45
     public var walkingMinTurn = 0.08
+    /// …unless it bounces only once a period (`RepGroup.stepRatio`): then it is a fast set.
+    public var walkingMinStepRatio = 0.4
 
     public init() {}
 }
@@ -109,7 +120,9 @@ public enum RepCounter {
             for index in max(0, group.first - half)..<min(count, group.last + half) { covered[index] = true }
             found.append(RepGroup(start: Double(group.first) / rate, end: Double(group.last) / rate,
                                   reps: group.reps, period: seed.period,
-                                  turn: turn(channels, from: group.first, through: group.last)))
+                                  turn: turn(channels, from: group.first, through: group.last),
+                                  stepRatio: stepRatio(channels, from: group.first, through: group.last,
+                                                       period: seed.period, rate: rate)))
         }
         return found.sorted { $0.start < $1.start }
     }
@@ -138,6 +151,34 @@ public enum RepCounter {
             }
         }
         return (sum / count).squareRoot()
+    }
+
+    /// `RepGroup.stepRatio` of the samples `first...last`: the acceleration along gravity, its power around two beats
+    /// a period over that around one (each summed over five frequencies within a tenth of it).
+    static func stepRatio(_ channels: [[Double]], from first: Int, through last: Int, period: Double,
+                          rate: Double) -> Double {
+        guard first >= 0, last > first, channels.count == channelCount, last < channels[0].count, period > 0 else {
+            return .infinity
+        }
+        var vertical = (first...last).map { index in
+            channels[0][index] * channels[3][index] + channels[1][index] * channels[4][index]
+                + channels[2][index] * channels[5][index]
+        }
+        let mean = vertical.reduce(0, +) / Double(vertical.count)
+        for index in vertical.indices { vertical[index] -= mean }
+        func power(around frequency: Double) -> Double {
+            [0.9, 0.95, 1, 1.05, 1.1].reduce(0) { total, factor in
+                let omega = 2 * Double.pi * frequency * factor / rate
+                var real = 0.0
+                var imaginary = 0.0
+                for index in vertical.indices {
+                    real += vertical[index] * cos(omega * Double(index))
+                    imaginary += vertical[index] * sin(omega * Double(index))
+                }
+                return total + real * real + imaginary * imaginary
+            }
+        }
+        return power(around: 2 / period) / (power(around: 1 / period) + 1e-12)
     }
 
     // MARK: Seeds

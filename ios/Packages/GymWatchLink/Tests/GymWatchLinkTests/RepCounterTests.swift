@@ -11,6 +11,8 @@ enum MotionPart {
     case reps(Int, period: Double, size: Double = 0.8)
     /// One movement that isn't a rep (reaching for the handle, re-racking): a turn that stays.
     case move(Double, size: Double = 0.6)
+    /// Walking: the arm swings once a stride of `period` seconds, and each of its two steps bounces the body.
+    case walk(strides: Int, period: Double)
 }
 
 enum MadeUpMotion {
@@ -20,6 +22,7 @@ enum MadeUpMotion {
     static func channels(_ parts: [MotionPart]) -> [[Double]] {
         var turn: [Double] = [] // how far the wrist is turned, in g along x
         var push: [Double] = []
+        var bounce: [Double] = [] // up and down, along gravity
         var level = 0.0
         for part in parts {
             switch part {
@@ -42,6 +45,15 @@ enum MadeUpMotion {
                     push.append(0.1 * size * sin(phase))
                 }
                 level += size
+            case .walk(let strides, let period):
+                let count = Int(Double(strides) * period * rate)
+                for index in 0..<count {
+                    let phase = 2 * Double.pi * Double(index) / (period * rate)
+                    turn.append(level + 0.25 * (1 - cos(phase)))
+                    push.append(0.05 * sin(phase))
+                    while bounce.count < turn.count - 1 { bounce.append(0) }
+                    bounce.append(0.15 * sin(2 * phase))
+                }
             }
         }
         // A little unevenness, the same every run: a real wrist is never perfectly still.
@@ -49,7 +61,9 @@ enum MadeUpMotion {
         let x = zip(turn, wobble).map { max(-1, min(1, $0 + $1)) }
         let z = x.map { -(max(0, 1 - $0 * $0)).squareRoot() }
         let y = wobble.map { $0 * 0.5 }
-        return [x, y, z, push, wobble, push.map { $0 * 0.5 }]
+        while bounce.count < turn.count { bounce.append(0) }
+        return [x, y, z, zip(push, zip(x, bounce)).map { $0 + $1.0 * $1.1 }, zip(wobble, zip(y, bounce)).map { $0 + $1.0 * $1.1 },
+                zip(push, zip(z, bounce)).map { $0 * 0.5 + $1.0 * $1.1 }]
     }
 
     static func lastSet(_ parts: [MotionPart]) -> RepGroup? {
@@ -111,7 +125,7 @@ enum MadeUpMotion {
     @Test func walkingBetweenSetsIsNotASet() throws {
         // A swing of the arm a stride, 1.2 s, half a minute of it (the owner's walk to the next machine: the counter
         // found 27 "reps"). It is a group, but not the set.
-        let walk: [MotionPart] = [.rest(10), .reps(25, period: 1.2, size: 0.5), .rest(10)]
+        let walk: [MotionPart] = [.rest(10), .walk(strides: 25, period: 1.2), .rest(10)]
         let groups = RepCounter.groups(channels: MadeUpMotion.channels(walk), rate: MadeUpMotion.rate)
         let found = try #require(groups.first)
         #expect(found.reps >= 20)
@@ -123,13 +137,13 @@ enum MadeUpMotion {
     @Test func theSetBeforeAWalkStaysTheSet() throws {
         // Counted, not yet logged, and the owner walks off: the card keeps the set's reps.
         let group = try #require(MadeUpMotion.lastSet([.rest(10), .reps(9, period: 2.2), .rest(6),
-                                                       .reps(20, period: 1.15, size: 0.5), .rest(5)]))
+                                                       .walk(strides: 20, period: 1.15), .rest(5)]))
         #expect(group.reps == 9)
         #expect(!group.isWalking())
     }
 
     @Test func theSetAfterAWalkCounts() throws {
-        let group = try #require(MadeUpMotion.lastSet([.rest(5), .reps(22, period: 1.2, size: 0.5), .rest(40),
+        let group = try #require(MadeUpMotion.lastSet([.rest(5), .walk(strides: 22, period: 1.2), .rest(40),
                                                        .reps(12, period: 1.9), .rest(8)]))
         #expect(group.reps == 12)
     }
@@ -148,6 +162,16 @@ enum MadeUpMotion {
         #expect(!group.isWalking())
     }
 
+    @Test func fastCurlsAreASetThoughTheyKeepAStridesPace() throws {
+        // The owner's hammer curls of 2026-12-11 (16 in 1.44 s each) and lateral raises of 12-15: taken for walking
+        // until 2026-12-22. A rep goes up and down once, a stride twice.
+        let group = try #require(MadeUpMotion.lastSet([.rest(15), .reps(16, period: 1.44, size: 0.5), .rest(10)]))
+        #expect(group.reps == 16)
+        #expect(group.period < 1.5 && group.turn > 0.1)
+        #expect(group.stepRatio < 0.4)
+        #expect(!group.isWalking())
+    }
+
     @Test func walkingIsAStridesPaceWithTheWristTurning() {
         let settings = RepCounterSettings()
         func group(period: Double, turn: Double) -> RepGroup {
@@ -158,6 +182,11 @@ enum MadeUpMotion {
         #expect(!group(period: 1.6, turn: 0.38).isWalking(settings)) // his fastest sets (hammer curls)
         #expect(!group(period: 1.28, turn: 0.02).isWalking(settings)) // calf press
         #expect(!group(period: 2.0, turn: 0.6).isWalking(settings))
+        func fast(_ stepRatio: Double) -> RepGroup {
+            RepGroup(start: 0, end: 20, reps: 15, period: 1.44, turn: 0.44, stepRatio: stepRatio)
+        }
+        #expect(!fast(0.28).isWalking(settings)) // the bounciest of his fast sets
+        #expect(fast(0.48).isWalking(settings)) // the smoothest of his walking
     }
 
     @Test func turnIsTheGravitysSpreadOverTheGroupOnly() {

@@ -22,6 +22,11 @@ final class WatchConnectivityTransport: PhoneWatchTransport {
         set { link.onActivated = newValue }
     }
 
+    /// `onMotionFile` runs when a recording has arrived and is stored.
+    init(onMotionFile: @escaping @MainActor () -> Void) {
+        link.onMotionFile = { _ in onMotionFile() }
+    }
+
     func activate() { link.activate() }
 
     func push(_ state: WatchState) { link.send(state: state) }

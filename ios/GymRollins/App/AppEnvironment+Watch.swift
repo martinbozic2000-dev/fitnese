@@ -110,13 +110,21 @@ extension AppEnvironment {
     var watchSnapshot: WatchSyncController.Snapshot {
         let library = self.library
         let health = self.health
+        let motions = self.motionSignatures
         let workout = WatchStateMapper.workout(session: session, now: now(), profile: profile,
                                                exercise: { library.exercise($0) },
-                                               watchRecordsHealth: { health.isClaimedByWatch($0) })
+                                               watchRecordsHealth: { health.isClaimedByWatch($0) },
+                                               motions: { motions.signatures(for: $0) })
         return WatchSyncController.Snapshot(workout: workout, today: workout == nil ? watchToday : nil,
                                             healthEnabled: health.isEnabled,
                                             weekWorkouts: workout == nil ? watchWeekWorkouts : nil,
                                             routines: workout == nil ? watchRoutines : nil)
+    }
+
+    /// Reads the watch's motion recordings that haven't taught anything yet (at launch, and as one arrives).
+    func learnNewMotions() {
+        motionSignatures.onNeedsLook = { [weak self] in self?.learnNewMotions() }
+        motionSignatures.learnNewRecordings(workouts: { [workouts] in try workouts.recent(limit: 10_000) }, now: now())
     }
 
     private var watchWeekWorkouts: Int {

@@ -168,12 +168,17 @@ public struct WatchWorkout: Codable, Sendable, Equatable {
     /// Every exercise of the workout in order, and the entry the phone shows (nil from an older phone).
     public let exercises: [WatchExerciseRow]?
     public let shownEntryId: UUID?
+    /// How the owner's earlier sets of these exercises moved, for telling which one is being done
+    /// (`ExerciseRecognizer`); exercises nothing is known of are left out. Nil: none known, or an older phone.
+    public let motions: [WatchExerciseMotion]?
 
     public init(id: UUID, name: String, startedAt: Date, pausedSeconds: TimeInterval, pausedAt: Date?,
                 next: WatchNextSet?, status: String, rest: WatchRest?, hasPrevious: Bool, hasNext: Bool,
                 watchRecordsHealth: Bool, exerciseName: String? = nil, sets: [WatchSetRow]? = nil,
                 exerciseNumber: Int? = nil, exerciseCount: Int? = nil, liftedTotal: Double? = nil,
-                unit: WatchWeightUnit? = nil, exercises: [WatchExerciseRow]? = nil, shownEntryId: UUID? = nil) {
+                unit: WatchWeightUnit? = nil, exercises: [WatchExerciseRow]? = nil, shownEntryId: UUID? = nil,
+                motions: [WatchExerciseMotion]? = nil) {
+        self.motions = motions
         self.exercises = exercises
         self.shownEntryId = shownEntryId
         self.exerciseName = exerciseName

@@ -91,6 +91,8 @@ final class AppEnvironment {
     let defaults: UserDefaults
     /// Each exercise's own working rest, on this iPhone only (`AppEnvironment+ExerciseRest`).
     let exerciseRests: ExerciseRestStore
+    /// How the owner's exercises move on the wrist (`AppEnvironment+Watch`): the watch tells them apart with it.
+    let motionSignatures = MotionSignatureStore()
 
     static let log = Logger(subsystem: "com.rollins.gymrollins", category: "app")
     private static let onboardingCompleteKey = "onboardingComplete"
@@ -217,6 +219,7 @@ final class AppEnvironment {
         sync.onLocalDataReset = { [weak self] in
             ExportService.removeExportFiles() // never share a file built from the previous account's data
             MotionRecordingStore.removeAll() // labelled with the previous account's workouts
+            self?.motionSignatures.reset()
             self?.health.localDataWasReset()
             self?.measuredMemo.reset() // the previous account's Health reads (plan 40)
             if let defaults = self?.defaults { Self.clearTodaySwitches(in: defaults) }
@@ -280,6 +283,7 @@ final class AppEnvironment {
     func eraseAllLocalData() throws {
         ExportService.removeExportFiles()
         MotionRecordingStore.removeAll()
+        motionSignatures.reset()
         abandonSession(); gymSharing.invalidate() // before the wipe: requests still out must not write back
         try syncStore.resetAll()
         health.reset()

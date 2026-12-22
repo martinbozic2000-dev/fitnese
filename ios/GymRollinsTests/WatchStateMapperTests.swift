@@ -74,6 +74,32 @@ import Testing
         #expect(middle.next?.setDetail == "45 s")
     }
 
+    /// The watch gets how each exercise of the workout moves, by its entry, for those something is known of.
+    @Test func theKnownExercisesMotionGoesAlong() throws {
+        let s = Fixture.makeSession(clock)
+        #expect(try #require(map(s)).motions == nil)
+        let entry = s.workout.entries[1]
+        let signature = MotionSignature(values: [1, 2, 3])
+        let w = try #require(WatchStateMapper.workout(
+            session: s, now: clock.now, profile: profile, exercise: Fixture.lookup, watchRecordsHealth: { _ in false },
+            motions: { $0 == entry.exerciseId ? [signature] : [] }))
+        #expect(w.motions == [WatchExerciseMotion(id: entry.id, signatures: [signature])])
+    }
+
+    /// What a saved workout teaches from: its done sets only, and nothing while it is still running.
+    @Test func onlyAFinishedWorkoutsDoneSetsTeach() throws {
+        let s = Fixture.makeSession(clock)
+        clock.now = clock.now.addingTimeInterval(60)
+        s.logNextSet(entryId: s.workout.entries[0].id, weightKg: 60, reps: 7)
+        #expect(MotionSignatureStore.learnable(s.workout) == nil)
+        let end = clock.now.addingTimeInterval(60)
+        let saved = Workout(id: s.workout.id, startedAt: s.workout.startedAt, endedAt: end, name: "Push",
+                            entries: s.workout.entries)
+        let learnable = try #require(MotionSignatureStore.learnable(saved))
+        #expect(learnable.id == saved.id && learnable.start == saved.startedAt && learnable.end == end)
+        #expect(learnable.sets == [.init(exerciseId: s.workout.entries[0].exerciseId, reps: 7, completedAt: clock.now)])
+    }
+
     @Test func pausedClockAndDoneWorkout() throws {
         let s = Fixture.makeSession(clock)
         clock.now = clock.now.addingTimeInterval(60)
