@@ -26,8 +26,8 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-26
-    timeout-minutes: 75
+    runs-on: macos-26-intel # not macos-26: GitHub is short of ARM Macs (see ci.yml)
+    timeout-minutes: 120
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}

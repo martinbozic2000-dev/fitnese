@@ -1,6 +1,9 @@
 # Checks every pull request and every push to a branch other than main: the engine's tests (GymCore, GymWatchLink)
 # a simulator build of the app with the watch app embedded, and the app's import tests on a simulator. Nothing is
 # signed or uploaded here.
+#
+# The Mac jobs run on Intel (macos-26-intel: the same Xcodes as macos-26, slower). GitHub has been short of its ARM Macs
+# since November 2026: on 2026-12-22 it cancelled the jobs five times over, each after 15 minutes without a machine.
 name: CI
 
 on:
@@ -32,8 +35,8 @@ jobs:
           if git grep -l "BEGIN PRIVATE KEY" -- . ':!.github/workflows'; then echo "::error::Private key in repo"; exit 1; fi
 
   tests:
-    runs-on: macos-26
-    timeout-minutes: 45
+    runs-on: macos-26-intel
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v5
 
@@ -53,8 +56,8 @@ jobs:
         run: swift test --package-path ios/Packages/GymData --filter RepositoryTests
 
   build:
-    runs-on: macos-26
-    timeout-minutes: 45
+    runs-on: macos-26-intel
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v5
 
@@ -81,8 +84,8 @@ jobs:
   # logged on the watch) on a simulator. Only these suites:
   # the whole app test bundle takes far longer than a CI run should.
   app-import-tests:
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: macos-26-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
 
